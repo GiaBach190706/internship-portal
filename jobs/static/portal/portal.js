@@ -244,6 +244,124 @@
         });
     }
 
+    // Ô nhập có gợi ý từ file JSON (trường đại học, ngành học). Chỉ tải dữ liệu khi người dùng
+    // bấm vào ô; vẫn cho phép tự nhập giá trị không có trong danh sách.
+    var suggestionCache = {};
+
+    function loadSuggestions(url) {
+        if (!suggestionCache[url]) {
+            suggestionCache[url] = fetch(url).then(function (response) {
+                return response.ok ? response.json() : [];
+            }).then(function (rows) {
+                return rows.map(function (row) {
+                    var label = row[0];
+                    var extra = row.slice(1).filter(Boolean);
+                    var key = normalize(label + ' ' + extra.join(' '));
+                    // Cho phép gõ tắt "dh" / "dhqg" / "hv" thay cho "đại học" / "học viện".
+                    key += ' ' + key.replace(/dai hoc quoc gia/g, 'dhqg').replace(/dai hoc/g, 'dh').replace(/hoc vien/g, 'hv');
+                    return { label: label, meta: extra.join(' · '), key: key, labelKey: normalize(label) };
+                });
+            }).catch(function () {
+                return [];
+            });
+        }
+        return suggestionCache[url];
+    }
+
+    function setupSuggestInputs() {
+        document.querySelectorAll('input[data-suggest]').forEach(function (input) {
+            var url = input.getAttribute('data-suggest');
+            var wrap = el('div', 'portal-suggest');
+            input.parentNode.insertBefore(wrap, input);
+            wrap.appendChild(input);
+            var menu = el('div', 'portal-tags-menu');
+            menu.setAttribute('role', 'listbox');
+            menu.hidden = true;
+            wrap.appendChild(menu);
+            input.setAttribute('role', 'combobox');
+            input.setAttribute('aria-autocomplete', 'list');
+
+            var entries = [];
+            var matches = [];
+            var activeIndex = 0;
+
+            function search() {
+                var keyword = normalize(input.value);
+                if (!keyword) { return []; }
+                var tokens = keyword.split(/\s+/);
+                var found = entries.filter(function (entry) {
+                    return tokens.every(function (token) { return entry.key.indexOf(token) !== -1; });
+                });
+                found.sort(function (a, b) {
+                    var aStarts = a.labelKey.indexOf(keyword) === 0 ? 0 : 1;
+                    var bStarts = b.labelKey.indexOf(keyword) === 0 ? 0 : 1;
+                    return aStarts - bStarts || a.label.length - b.label.length;
+                });
+                return found.slice(0, 8);
+            }
+
+            function renderMenu() {
+                matches = search();
+                menu.innerHTML = '';
+                if (!input.value.trim()) {
+                    menu.hidden = true;
+                    return;
+                }
+                if (!matches.length) {
+                    menu.appendChild(el('div', 'portal-tags-empty', 'Không có trong danh sách gợi ý. Bạn cứ nhập đầy đủ tên.'));
+                }
+                activeIndex = Math.min(activeIndex, Math.max(matches.length - 1, 0));
+                matches.forEach(function (entry, index) {
+                    var row = el('button', 'portal-tags-option' + (index === activeIndex ? ' is-active' : ''));
+                    row.type = 'button';
+                    row.setAttribute('role', 'option');
+                    row.appendChild(el('span', '', entry.label));
+                    if (entry.meta) { row.appendChild(el('small', '', entry.meta)); }
+                    row.addEventListener('mousedown', function (event) {
+                        event.preventDefault();
+                        choose(entry);
+                    });
+                    menu.appendChild(row);
+                });
+                menu.hidden = false;
+            }
+
+            function choose(entry) {
+                if (!entry) { return; }
+                input.value = entry.label;
+                menu.hidden = true;
+            }
+
+            input.addEventListener('focus', function () {
+                loadSuggestions(url).then(function (rows) {
+                    entries = rows;
+                    if (document.activeElement === input) { renderMenu(); }
+                });
+            });
+            input.addEventListener('input', function () {
+                activeIndex = 0;
+                renderMenu();
+            });
+            input.addEventListener('blur', function () {
+                setTimeout(function () { menu.hidden = true; }, 120);
+            });
+            input.addEventListener('keydown', function (event) {
+                if (menu.hidden || !matches.length) { return; }
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    var step = event.key === 'ArrowDown' ? 1 : -1;
+                    activeIndex = (activeIndex + step + matches.length) % matches.length;
+                    renderMenu();
+                } else if (event.key === 'Enter') {
+                    event.preventDefault();
+                    choose(matches[activeIndex]);
+                } else if (event.key === 'Escape') {
+                    menu.hidden = true;
+                }
+            });
+        });
+    }
+
     // Giới hạn số lựa chọn (VD: tối đa 3 lĩnh vực) và hiển thị số đã chọn.
     function setupCheckLimits() {
         document.querySelectorAll('[data-max-checked]').forEach(function (group) {
@@ -302,6 +420,7 @@
         setupToasts();
         setupPasswordToggles();
         setupSkillPickers();
+        setupSuggestInputs();
         setupCheckLimits();
         setupJobBadges();
     });

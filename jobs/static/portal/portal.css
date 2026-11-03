@@ -635,6 +635,10 @@ select.portal-input {
     font-size: .88rem;
 }
 
+.portal-suggest {
+    position: relative;
+}
+
 /* Chọn lĩnh vực dạng thẻ */
 .portal-category-picker {
     display: grid;

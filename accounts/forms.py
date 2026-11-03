@@ -3,6 +3,7 @@ import zipfile
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
+from django.templatetags.static import static
 
 from accounts.models import StudentProfile, User
 from jobs.forms import (
@@ -14,6 +15,20 @@ from jobs.forms import (
 from jobs.models import Company
 
 INTERESTS_HELP = f'Chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực để nhận gợi ý việc làm phù hợp.'
+
+
+def add_school_suggestions(fields):
+    """Gắn danh sách gợi ý trường/ngành; sinh viên vẫn có thể tự nhập nếu không có trong danh sách."""
+    fields['school'].widget.attrs.update({
+        'data-suggest': static('portal/data/universities.json'),
+        'autocomplete': 'off',
+        'placeholder': 'Gõ tên hoặc viết tắt, VD: Bách khoa, NEU...',
+    })
+    fields['field_of_study'].widget.attrs.update({
+        'data-suggest': static('portal/data/majors.json'),
+        'autocomplete': 'off',
+        'placeholder': 'Gõ tên ngành, VD: Kế toán, Marketing...',
+    })
 
 
 class RegistrationForm(UserCreationForm):
@@ -42,6 +57,10 @@ class RegistrationForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ('username', 'email', 'role')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_school_suggestions(self.fields)
 
     def clean_interested_categories(self):
         return validate_category_count(self.cleaned_data['interested_categories'])
@@ -134,6 +153,7 @@ class StudentProfileForm(SkillInputMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['resume'].required = False
+        add_school_suggestions(self.fields)
 
     def clean_interested_categories(self):
         return validate_category_count(self.cleaned_data['interested_categories'])

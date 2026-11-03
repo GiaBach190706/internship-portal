@@ -86,6 +86,7 @@ class Command(BaseCommand):
         return user
 
     def _create_employers(self, count):
+        categories = list(Category.objects.order_by('pk'))
         employers = []
         for index in range(count):
             number = index + 1
@@ -94,7 +95,7 @@ class Command(BaseCommand):
                 f'demo_employer_{number:03}@example.test',
                 get_user_model().Role.EMPLOYER,
             )
-            Company.objects.get_or_create(
+            company, _ = Company.objects.get_or_create(
                 employer=employer,
                 defaults={
                     'name': f'Công ty Demo {number:03}',
@@ -102,6 +103,8 @@ class Command(BaseCommand):
                     'location': 'TP. Hồ Chí Minh',
                 },
             )
+            if categories and not company.industries.exists():
+                company.industries.add(categories[index % len(categories)])
             employers.append(employer)
         return employers
 

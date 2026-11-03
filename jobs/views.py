@@ -53,7 +53,9 @@ def home_page(request):
             ).order_by('-open_job_count', 'name')[:8],
             'top_companies': Company.objects.annotate(
                 open_job_count=open_job_count(),
-            ).filter(open_job_count__gt=0).order_by('-open_job_count', 'name')[:6],
+            ).filter(open_job_count__gt=0).prefetch_related(
+                'industries',
+            ).order_by('-open_job_count', 'name')[:6],
             'categories': Category.objects.all(),
         },
     )

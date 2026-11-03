@@ -130,7 +130,7 @@
                         <span class="portal-logo">{% include "jobs/logo_inner.html" %}</span>
                         <span class="flex-grow-1" style="min-width:0">
                             <strong class="d-block portal-clamp-1 text-body">{{ company.name }}</strong>
-                            <span class="d-block small portal-muted portal-clamp-1">{{ company.location|default:"Chưa cập nhật địa điểm" }}</span>
+                            <span class="d-block small portal-muted portal-clamp-1">{% for industry in company.industries.all %}{{ industry.name }}{% if not forloop.last %} · {% endif %}{% empty %}{{ company.location|default:"Chưa cập nhật lĩnh vực" }}{% endfor %}</span>
                             <span class="d-block small mt-1 text-primary fw-semibold"><i class="bi bi-briefcase me-1"></i>{{ company.open_job_count }} việc làm</span>
                         </span>
                     </a>

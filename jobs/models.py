@@ -111,6 +111,12 @@ class Company(models.Model):
         upload_to=company_logo_upload_to,
         blank=True,
     )
+    industries = models.ManyToManyField(
+        'Category',
+        blank=True,
+        related_name='companies',
+        verbose_name='lĩnh vực hoạt động',
+    )
 
     class Meta:
         verbose_name = 'công ty'

@@ -29,6 +29,7 @@
                         <span class="portal-logo flex-shrink-0" style="width:72px;height:72px">{% include "jobs/logo_inner.html" with company=form.instance %}</span>
                         <div class="flex-grow-1" style="min-width:0">{% include "accounts/form_field.html" with field=form.logo %}</div>
                     </div>
+                    {% include "accounts/category_picker.html" with field=form.industries %}
                     {% include "accounts/form_field.html" with field=form.description %}
                 </fieldset>
 

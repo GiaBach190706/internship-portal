@@ -35,11 +35,14 @@
                 <fieldset class="portal-form-section">
                     <legend>Đãi ngộ &amp; địa điểm</legend>
                     <div class="row gx-3">
-                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.allowance %}</div>
-                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.location %}</div>
-                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.deadline %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.salary_min %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.salary_max %}</div>
                     </div>
-                    <p class="portal-help mt-n2">Để trống phụ cấp nếu mức lương là thỏa thuận.</p>
+                    <p class="portal-help mt-n2 mb-3">Nhập số tiền theo VNĐ/tháng. Để trống cả hai nếu mức lương là thỏa thuận; chỉ nhập một ô sẽ hiển thị “Từ …” hoặc “Tới …”.</p>
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.location %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.deadline %}</div>
+                    </div>
                 </fieldset>
 
                 <fieldset class="portal-form-section">

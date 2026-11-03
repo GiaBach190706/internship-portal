@@ -13,7 +13,7 @@
                 <a href="{% url 'company_detail' form.instance.pk %}" class="btn btn-soft" target="_blank" rel="noopener"><i class="bi bi-eye me-1"></i>Xem trang công khai</a>
             </div>
 
-            <form method="post" class="portal-card portal-content-block" novalidate>
+            <form method="post" enctype="multipart/form-data" class="portal-card portal-content-block" novalidate>
                 {% csrf_token %}
                 {% if form.errors %}
                     <div class="portal-form-alert" role="alert">
@@ -25,6 +25,10 @@
                 <fieldset class="portal-form-section">
                     <legend>Thông tin cơ bản</legend>
                     {% include "accounts/form_field.html" with field=form.name %}
+                    <div class="d-flex gap-3 align-items-start">
+                        <span class="portal-logo flex-shrink-0" style="width:72px;height:72px">{% include "jobs/logo_inner.html" with company=form.instance %}</span>
+                        <div class="flex-grow-1" style="min-width:0">{% include "accounts/form_field.html" with field=form.logo %}</div>
+                    </div>
                     {% include "accounts/form_field.html" with field=form.description %}
                 </fieldset>
 

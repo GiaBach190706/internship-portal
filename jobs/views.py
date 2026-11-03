@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
@@ -11,11 +13,55 @@ from accounts.models import StudentProfile, User
 from .forms import CompanyForm, JobForm
 from .models import Category, Company, Job, Skill
 
+SALARY_FILTERS = (
+    ('3', 'Từ 3 triệu'),
+    ('5', 'Từ 5 triệu'),
+    ('10', 'Từ 10 triệu'),
+    ('15', 'Từ 15 triệu'),
+)
 
-@role_required(User.Role.STUDENT)
+
+def open_jobs():
+    return Job.objects.filter(is_active=True, deadline__gte=timezone.localdate())
+
+
+def open_job_count():
+    return Count(
+        'jobs',
+        filter=Q(jobs__is_active=True, jobs__deadline__gte=timezone.localdate()),
+    )
+
+
+def home_page(request):
+    jobs = open_jobs()
+    return render(
+        request,
+        'jobs/home.html',
+        {
+            'open_count': jobs.count(),
+            'new_today_count': jobs.filter(
+                created_at__gte=timezone.now() - timedelta(hours=24),
+            ).count(),
+            'hiring_company_count': Company.objects.filter(
+                jobs__in=jobs,
+            ).distinct().count(),
+            'latest_jobs': jobs.select_related('company', 'category')
+            .prefetch_related('skills')
+            .order_by('-created_at')[:9],
+            'top_categories': Category.objects.annotate(
+                open_job_count=open_job_count(),
+            ).order_by('-open_job_count', 'name')[:8],
+            'top_companies': Company.objects.annotate(
+                open_job_count=open_job_count(),
+            ).filter(open_job_count__gt=0).order_by('-open_job_count', 'name')[:6],
+            'categories': Category.objects.all(),
+        },
+    )
+
+
 def job_list(request):
     jobs = (
-        Job.objects.filter(is_active=True, deadline__gte=timezone.localdate())
+        open_jobs()
         .select_related('company', 'category')
         .prefetch_related('skills')
     )
@@ -24,6 +70,7 @@ def job_list(request):
     work_mode = request.GET.get('work_mode', '').strip()
     location = request.GET.get('location', '').strip()
     skill_id = request.GET.get('skill', '').strip()
+    salary = request.GET.get('salary', '').strip()
     search_query = request.GET.get('q', '').strip()
     ordering = request.GET.get('sort', 'newest').strip()
 
@@ -37,6 +84,14 @@ def job_list(request):
         jobs = jobs.filter(location__icontains=location)
     if skill_id.isdigit():
         jobs = jobs.filter(skills__id=int(skill_id))
+    if salary in dict(SALARY_FILTERS):
+        minimum = int(salary) * 1_000_000
+        jobs = jobs.filter(
+            Q(salary_max__gte=minimum)
+            | Q(salary_max__isnull=True, salary_min__gte=minimum)
+        )
+    else:
+        salary = ''
     if search_query:
         jobs = jobs.filter(
             Q(title__icontains=search_query)
@@ -67,6 +122,8 @@ def job_list(request):
             'skills': Skill.objects.all(),
             'job_types': Job.JobType.choices,
             'work_modes': Job.WorkMode.choices,
+            'salary_filters': SALARY_FILTERS,
+            'selected_salary': salary,
             'selected_category': category_slug,
             'selected_job_type': job_type,
             'selected_work_mode': work_mode,
@@ -79,30 +136,36 @@ def job_list(request):
     )
 
 
-@role_required(User.Role.STUDENT)
 def job_detail(request, pk):
     job = get_object_or_404(
-        Job.objects.filter(
-            is_active=True,
-            deadline__gte=timezone.localdate(),
-        ).select_related('company', 'category').prefetch_related('skills'),
+        open_jobs().select_related('company', 'category').prefetch_related('skills'),
         pk=pk,
     )
-    application = job.applications.filter(student=request.user).first()
-    profile = StudentProfile.objects.filter(user=request.user).first()
+    application = profile = None
+    is_student = (
+        request.user.is_authenticated
+        and request.user.role == User.Role.STUDENT
+    )
+    if is_student:
+        application = job.applications.filter(student=request.user).first()
+        profile = StudentProfile.objects.filter(user=request.user).first()
     return render(
         request,
         'jobs/job_detail.html',
-        {'job': job, 'application': application, 'student_profile': profile},
+        {
+            'job': job,
+            'application': application,
+            'student_profile': profile,
+            'is_student': is_student,
+        },
     )
 
 
 def company_detail(request, pk):
     company = get_object_or_404(Company, pk=pk)
-    jobs = company.jobs.filter(
-        is_active=True,
-        deadline__gte=timezone.localdate(),
-    ).select_related('category').order_by('-created_at', '-pk')
+    jobs = open_jobs().filter(company=company).select_related(
+        'category',
+    ).order_by('-created_at', '-pk')
     page_obj = Paginator(jobs, 10).get_page(request.GET.get('page'))
     return render(
         request,
@@ -116,6 +179,7 @@ def company_edit(request):
     company = get_object_or_404(Company, employer=request.user)
     form = CompanyForm(
         request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
         instance=company,
     )
     if request.method == 'POST' and form.is_valid():

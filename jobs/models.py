@@ -1,5 +1,20 @@
+import uuid
+
 from django.db import models
 from accounts.models import User
+
+
+def company_logo_upload_to(instance, filename):
+    extension = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+    suffix = f'.{extension}' if extension else ''
+    return f'logos/{uuid.uuid4().hex}{suffix}'
+
+
+def format_million(amount):
+    millions = amount / 1_000_000
+    if millions == int(millions):
+        return str(int(millions))
+    return f'{millions:.1f}'.replace('.', ',')
 
 
 class Category(models.Model):
@@ -57,6 +72,11 @@ class Company(models.Model):
         blank=True,
         default='',
     )
+    logo = models.ImageField(
+        'logo',
+        upload_to=company_logo_upload_to,
+        blank=True,
+    )
 
     class Meta:
         verbose_name = 'công ty'
@@ -64,6 +84,20 @@ class Company(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        previous_logo = None
+        if self.pk:
+            previous_logo = (
+                type(self).objects.filter(pk=self.pk)
+                .values_list('logo', flat=True)
+                .first()
+            )
+
+        super().save(*args, **kwargs)
+
+        if previous_logo and previous_logo != self.logo.name:
+            self.logo.storage.delete(previous_logo)
 
 
 class Job(models.Model):
@@ -108,10 +142,13 @@ class Job(models.Model):
         default=WorkMode.ONSITE,
         db_index=True,
     )
-    allowance = models.DecimalField(
-        'phụ cấp hoặc lương',
-        max_digits=12,
-        decimal_places=2,
+    salary_min = models.PositiveIntegerField(
+        'lương/phụ cấp từ (VNĐ)',
+        null=True,
+        blank=True,
+    )
+    salary_max = models.PositiveIntegerField(
+        'lương/phụ cấp đến (VNĐ)',
         null=True,
         blank=True,
     )
@@ -134,3 +171,16 @@ class Job(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def salary_display(self):
+        low, high = self.salary_min, self.salary_max
+        if low and high:
+            if low == high:
+                return f'{format_million(low)} triệu'
+            return f'{format_million(low)} - {format_million(high)} triệu'
+        if low:
+            return f'Từ {format_million(low)} triệu'
+        if high:
+            return f'Tới {format_million(high)} triệu'
+        return 'Thỏa thuận'

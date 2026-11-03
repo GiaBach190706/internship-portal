@@ -1,7 +1,9 @@
+import tempfile
 from datetime import timedelta
-from io import StringIO
+from io import BytesIO, StringIO
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
@@ -418,20 +420,213 @@ class StudentJobFilteringTests(TestCase):
 
         self.assertEqual(len(initial_queries), len(expanded_queries))
 
-    def test_job_list_and_detail_redirect_anonymous_users_to_login(self):
+    def test_anonymous_users_can_browse_jobs_but_must_log_in_to_apply(self):
         self.client.logout()
-        urls = (
-            reverse('jobs:job_list'),
-            reverse('jobs:job_detail', args=[self.it_job.pk]),
+        detail_url = reverse('jobs:job_detail', args=[self.it_job.pk])
+
+        listing = self.client.get(reverse('jobs:job_list'))
+        self.assertContains(listing, self.it_job.title)
+
+        detail = self.client.get(detail_url)
+        self.assertContains(detail, self.it_job.title)
+        self.assertContains(detail, f"{reverse('accounts:login')}?next={detail_url}")
+        self.assertNotContains(detail, reverse('jobs:apply', args=[self.it_job.pk]))
+
+        apply_url = reverse('jobs:apply', args=[self.it_job.pk])
+        response = self.client.post(apply_url)
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={apply_url}",
+            fetch_redirect_response=False,
         )
 
-        for url in urls:
-            with self.subTest(url=url):
-                response = self.client.get(url)
-                self.assertRedirects(
-                    response,
-                    f"{reverse('accounts:login')}?next={url}",
+    def test_employer_can_view_jobs_but_not_apply(self):
+        employer = User.objects.get(username='employer_filter')
+        self.client.force_login(employer)
+
+        response = self.client.get(reverse('jobs:job_detail', args=[self.it_job.pk]))
+
+        self.assertContains(response, 'Chỉ tài khoản sinh viên mới có thể ứng tuyển.')
+        self.assertNotContains(response, reverse('jobs:apply', args=[self.it_job.pk]))
+
+    def test_filter_jobs_by_minimum_salary(self):
+        self.it_job.salary_min = 8_000_000
+        self.it_job.salary_max = 12_000_000
+        self.it_job.save()
+        self.marketing_job.salary_min = 3_000_000
+        self.marketing_job.salary_max = None
+        self.marketing_job.save()
+
+        response = self.client.get(reverse('jobs:job_list'), {'salary': '10'})
+
+        self.assertContains(response, self.it_job.title)
+        self.assertNotContains(response, self.marketing_job.title)
+
+
+class SalaryRangeTests(TestCase):
+    def make_job(self, salary_min=None, salary_max=None):
+        return Job(salary_min=salary_min, salary_max=salary_max)
+
+    def test_salary_display_formats(self):
+        cases = (
+            (None, None, 'Thỏa thuận'),
+            (5_000_000, None, 'Từ 5 triệu'),
+            (None, 7_500_000, 'Tới 7,5 triệu'),
+            (10_000_000, 20_000_000, '10 - 20 triệu'),
+            (6_000_000, 6_000_000, '6 triệu'),
+        )
+        for salary_min, salary_max, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(
+                    self.make_job(salary_min, salary_max).salary_display,
+                    expected,
                 )
+
+    def test_job_form_rejects_minimum_above_maximum(self):
+        from .forms import JobForm
+
+        form = JobForm(data={
+            'title': 'Salary job',
+            'category': Category.objects.first().pk,
+            'job_type': Job.JobType.INTERNSHIP,
+            'work_mode': Job.WorkMode.ONSITE,
+            'salary_min': 9_000_000,
+            'salary_max': 5_000_000,
+            'description': 'Description',
+            'requirements': 'Requirements',
+            'location': 'Ha Noi',
+            'deadline': (timezone.localdate() + timedelta(days=5)).isoformat(),
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('salary_max', form.errors)
+
+
+def make_image(image_format='PNG', name='logo.png'):
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new('RGB', (40, 40), '#2563eb').save(buffer, format=image_format)
+    return SimpleUploadedFile(name, buffer.getvalue())
+
+
+class CompanyLogoTests(TestCase):
+    def setUp(self):
+        media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(media_dir.cleanup)
+        settings_override = override_settings(MEDIA_ROOT=media_dir.name)
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
+
+        self.employer = User.objects.create_user(
+            username='logo_owner',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        self.company = Company.objects.create(employer=self.employer, name='Logo Company')
+        self.client.force_login(self.employer)
+
+    def post_logo(self, logo):
+        return self.client.post(
+            reverse('company_edit'),
+            {'name': 'Logo Company', 'logo': logo},
+        )
+
+    def test_logo_upload_is_saved_with_random_name_and_shown_publicly(self):
+        response = self.post_logo(make_image())
+
+        self.assertRedirects(response, reverse('company_edit'))
+        self.company.refresh_from_db()
+        self.assertRegex(self.company.logo.name, r'^logos/[0-9a-f]{32}\.png$')
+
+        page = self.client.get(reverse('company_detail', args=[self.company.pk]))
+        self.assertContains(page, self.company.logo.url)
+
+    def test_replacing_logo_deletes_previous_file(self):
+        self.post_logo(make_image())
+        self.company.refresh_from_db()
+        old_name = self.company.logo.name
+
+        self.post_logo(make_image('JPEG', 'new.jpg'))
+        self.company.refresh_from_db()
+
+        self.assertNotEqual(self.company.logo.name, old_name)
+        self.assertFalse(self.company.logo.storage.exists(old_name))
+
+    def test_logo_rejects_non_images_and_unsupported_formats(self):
+        for upload in (
+            SimpleUploadedFile('fake.png', b'not an image'),
+            make_image('GIF', 'animated.gif'),
+        ):
+            with self.subTest(name=upload.name):
+                response = self.post_logo(upload)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context['form'].errors.get('logo'))
+
+        self.company.refresh_from_db()
+        self.assertFalse(self.company.logo)
+
+
+class HomePageTests(TestCase):
+    def setUp(self):
+        employer = User.objects.create_user(
+            username='home_employer',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        self.employer = employer
+        company = Company.objects.create(employer=employer, name='Home Company')
+        category = Category.objects.get(slug='cong-nghe-thong-tin')
+        self.open_job = Job.objects.create(
+            company=company,
+            category=category,
+            title='Open home job',
+            description='Description',
+            requirements='Requirements',
+            location='Ha Noi',
+            deadline=timezone.localdate() + timedelta(days=5),
+        )
+        Job.objects.create(
+            company=company,
+            category=category,
+            title='Hidden home job',
+            description='Description',
+            requirements='Requirements',
+            location='Ha Noi',
+            deadline=timezone.localdate() + timedelta(days=5),
+            is_active=False,
+        )
+
+    def test_anonymous_home_shows_open_jobs_categories_and_stats(self):
+        response = self.client.get(reverse('accounts:home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.open_job.title)
+        self.assertNotContains(response, 'Hidden home job')
+        self.assertContains(response, 'Home Company')
+        self.assertEqual(response.context['open_count'], 1)
+        self.assertEqual(response.context['new_today_count'], 1)
+        self.assertEqual(response.context['hiring_company_count'], 1)
+        it_category = next(
+            category for category in response.context['top_categories']
+            if category.slug == 'cong-nghe-thong-tin'
+        )
+        self.assertEqual(it_category.open_job_count, 1)
+
+    def test_student_sees_home_and_employer_is_sent_to_dashboard(self):
+        student = User.objects.create_user(
+            username='home_student',
+            password='Safe-password-2026',
+            role=User.Role.STUDENT,
+        )
+        self.client.force_login(student)
+        self.assertContains(self.client.get(reverse('accounts:home')), self.open_job.title)
+
+        self.client.force_login(self.employer)
+        self.assertRedirects(
+            self.client.get(reverse('accounts:home')),
+            reverse('jobs:employer_dashboard'),
+        )
 
 class SeedDemoDataTests(TestCase):
     @override_settings(DEBUG=True)

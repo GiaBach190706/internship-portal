@@ -160,7 +160,8 @@ class Command(BaseCommand):
                     'requirements': f'Quan tâm đến {category.name}.',
                     'job_type': Job.JobType.values[index % len(Job.JobType.values)],
                     'work_mode': Job.WorkMode.values[index % len(Job.WorkMode.values)],
-                    'allowance': 5000000 + (index % 5) * 1000000,
+                    'salary_min': 3000000 + (index % 5) * 1000000,
+                    'salary_max': 5000000 + (index % 5) * 2000000,
                     'location': (
                         'Hà Nội'
                         if index % 2 == 0

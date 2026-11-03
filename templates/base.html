@@ -53,6 +53,13 @@
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2 me-1"></i>Trang quản trị</a>
                         </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'home' %} active{% endif %}" href="{% url 'accounts:home' %}"><i class="bi bi-house me-1"></i>Trang chủ</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'job_list' or url_name == 'job_detail' %} active{% endif %}" href="{% url 'jobs:job_list' %}"><i class="bi bi-search me-1"></i>Việc làm</a>
+                        </li>
                     {% endif %}
                 </ul>
 
@@ -142,8 +149,8 @@
                             <li><a href="{% url 'applications:my_applications' %}">Đơn ứng tuyển của tôi</a></li>
                             <li><a href="{% url 'accounts:student_profile' %}">Cập nhật hồ sơ &amp; CV</a></li>
                         {% elif not user.is_authenticated %}
+                            <li><a href="{% url 'jobs:job_list' %}">Tìm việc làm</a></li>
                             <li><a href="{% url 'accounts:register' %}">Tạo tài khoản sinh viên</a></li>
-                            <li><a href="{% url 'accounts:login' %}">Tìm việc làm</a></li>
                         {% else %}
                             <li>Tìm việc thực tập</li>
                             <li>Quản lý hồ sơ &amp; CV</li>

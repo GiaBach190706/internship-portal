@@ -1,0 +1,1 @@
+{% if company.logo %}<img src="{{ company.logo.url }}" alt="Logo {{ company.name }}" loading="lazy">{% else %}{{ company.name|slice:":1"|upper }}{% endif %}

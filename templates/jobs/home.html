@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Trang chủ{% endblock %}
+
+{% block page %}
+<section class="portal-hero portal-home-hero">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h1 class="mb-2">Tìm việc thực tập phù hợp, khởi đầu sự nghiệp vững chắc</h1>
+            <p class="portal-hero-sub mb-0">Kết nối sinh viên với những doanh nghiệp đang tìm kiếm tài năng trẻ.</p>
+        </div>
+
+        <form method="get" action="{% url 'jobs:job_list' %}" class="portal-search mx-auto mb-4" style="max-width:960px">
+            <label class="portal-search-field" for="home_q">
+                <i class="bi bi-search"></i>
+                <input type="search" name="q" id="home_q" placeholder="Vị trí, kỹ năng, tên công ty..." aria-label="Từ khóa">
+            </label>
+            <label class="portal-search-field" for="home_location">
+                <i class="bi bi-geo-alt"></i>
+                <input type="search" name="location" id="home_location" placeholder="Địa điểm (VD: Hà Nội)" aria-label="Địa điểm">
+            </label>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+        </form>
+
+        <div class="row g-3 justify-content-center position-relative" style="z-index:1">
+            <div class="col-lg-4">
+                <div class="portal-card portal-home-menu h-100">
+                    <h2 class="h6 fw-bold px-3 pt-3 mb-2">Ngành nghề</h2>
+                    <ul class="list-unstyled mb-0">
+                        {% for category in top_categories|slice:":6" %}
+                            <li>
+                                <a href="{% url 'jobs:job_list' %}?category={{ category.slug|urlencode }}">
+                                    <span>{{ category.name }}</span>
+                                    <span class="portal-muted small">{{ category.open_job_count }} <i class="bi bi-chevron-right"></i></span>
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="px-3 pb-3 portal-muted small">Chưa có ngành nghề.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="portal-home-panel h-100">
+                    <div class="row g-3">
+                        <div class="col-sm-4">
+                            <div class="portal-home-stat"><strong>{{ new_today_count }}</strong><span>Việc làm mới 24h qua</span></div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="portal-home-stat"><strong>{{ open_count }}</strong><span>Việc làm đang tuyển</span></div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="portal-home-stat"><strong>{{ hiring_company_count }}</strong><span>Công ty đang tuyển</span></div>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        {% if user.is_authenticated %}
+                            <h2 class="h4 mb-2">Chào {{ user.username }}, sẵn sàng cho cơ hội mới?</h2>
+                            <p class="mb-3">Cập nhật hồ sơ và CV để ứng tuyển nhanh hơn chỉ với một cú nhấp.</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{% url 'jobs:job_list' %}" class="btn btn-light text-primary">Xem việc làm</a>
+                                <a href="{% url 'accounts:student_profile' %}" class="btn btn-outline-light">Cập nhật hồ sơ</a>
+                            </div>
+                        {% else %}
+                            <h2 class="h4 mb-2">Bắt đầu hành trình của bạn ngay hôm nay</h2>
+                            <p class="mb-3">Tạo tài khoản miễn phí để ứng tuyển, lưu tin và theo dõi trạng thái đơn.</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{% url 'accounts:register' %}" class="btn btn-light text-primary">Đăng ký sinh viên</a>
+                                <a href="{% url 'accounts:register' %}?role=employer" class="btn btn-outline-light">Tôi là nhà tuyển dụng</a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5">
+    <div class="d-flex justify-content-between align-items-end gap-3 mb-3">
+        <div>
+            <h2 class="portal-section-title h3 mb-1">Việc làm mới nhất</h2>
+            <p class="portal-muted mb-0">Những cơ hội vừa được các doanh nghiệp đăng tải.</p>
+        </div>
+        <a href="{% url 'jobs:job_list' %}" class="fw-semibold text-nowrap">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+    </div>
+    {% if latest_jobs %}
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+            {% for job in latest_jobs %}
+                <div class="col">{% include "jobs/job_card.html" %}</div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="portal-card portal-empty">
+            <div class="portal-empty-icon"><i class="bi bi-briefcase"></i></div>
+            <p class="portal-muted mb-0">Chưa có tin tuyển dụng nào đang mở.</p>
+        </div>
+    {% endif %}
+</section>
+
+{% if top_categories %}
+<section class="container pb-5">
+    <h2 class="portal-section-title h3 mb-1">Top ngành nghề nổi bật</h2>
+    <p class="portal-muted mb-3">Bạn muốn tìm việc mới? Xem danh sách việc làm <a href="{% url 'jobs:job_list' %}">tại đây</a>.</p>
+    <div class="row row-cols-2 row-cols-md-4 g-3">
+        {% for category in top_categories %}
+            <div class="col">
+                <a href="{% url 'jobs:job_list' %}?category={{ category.slug|urlencode }}" class="portal-card portal-category-card">
+                    <span class="portal-category-icon">
+                        {% if category.slug == "cong-nghe-thong-tin" %}<i class="bi bi-laptop"></i>
+                        {% elif category.slug == "marketing" %}<i class="bi bi-megaphone"></i>
+                        {% elif category.slug == "ke-toan" %}<i class="bi bi-calculator"></i>
+                        {% elif category.slug == "thiet-ke" %}<i class="bi bi-palette"></i>
+                        {% elif category.slug == "kinh-doanh" %}<i class="bi bi-graph-up-arrow"></i>
+                        {% else %}<i class="bi bi-grid"></i>{% endif %}
+                    </span>
+                    <strong class="portal-clamp-1">{{ category.name }}</strong>
+                    <span class="text-primary small fw-semibold">{{ category.open_job_count }} việc làm</span>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if top_companies %}
+<section class="portal-home-companies py-5">
+    <div class="container">
+        <h2 class="portal-section-title h3 mb-1">Công ty đang tuyển nhiều nhất</h2>
+        <p class="portal-muted mb-3">Những doanh nghiệp đang tích cực tìm kiếm sinh viên thực tập.</p>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+            {% for company in top_companies %}
+                <div class="col">
+                    <a href="{% url 'company_detail' company.pk %}" class="portal-card portal-company-card">
+                        <span class="portal-logo">{% include "jobs/logo_inner.html" %}</span>
+                        <span class="flex-grow-1" style="min-width:0">
+                            <strong class="d-block portal-clamp-1 text-body">{{ company.name }}</strong>
+                            <span class="d-block small portal-muted portal-clamp-1">{{ company.location|default:"Chưa cập nhật địa điểm" }}</span>
+                            <span class="d-block small mt-1 text-primary fw-semibold"><i class="bi bi-briefcase me-1"></i>{{ company.open_job_count }} việc làm</span>
+                        </span>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if not user.is_authenticated %}
+<section class="container pt-5">
+    <div class="portal-cta">
+        <div>
+            <h2 class="h3 mb-2">Bạn là nhà tuyển dụng?</h2>
+            <p class="mb-0">Đăng tin miễn phí, quản lý hồ sơ ứng viên và tìm được thực tập sinh phù hợp nhanh chóng.</p>
+        </div>
+        <a href="{% url 'accounts:register' %}?role=employer" class="btn btn-light text-primary px-4 flex-shrink-0">Đăng tuyển ngay</a>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

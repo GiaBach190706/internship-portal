@@ -7,7 +7,7 @@
 
 <section class="portal-hero">
     <div class="container">
-        <p class="portal-hero-sub mb-2"><i class="bi bi-hand-thumbs-up me-1"></i>Xin chào, {{ user.username }}!</p>
+        <p class="portal-hero-sub mb-2"><i class="bi bi-hand-thumbs-up me-1"></i>{% if user.is_authenticated %}Xin chào, {{ user.username }}!{% else %}Hàng trăm cơ hội thực tập đang chờ bạn{% endif %}</p>
         <h1 class="mb-4">Tìm công việc thực tập phù hợp với bạn</h1>
 
         <div class="portal-search mb-4">
@@ -89,6 +89,16 @@
                         </select>
                     </div>
 
+                    <div class="portal-field">
+                        <label for="id_salary">Mức lương/phụ cấp</label>
+                        <select name="salary" id="id_salary" form="job-filter">
+                            <option value="">Tất cả mức lương</option>
+                            {% for value, label in salary_filters %}
+                                <option value="{{ value }}" {% if selected_salary == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
                     <div class="d-grid gap-2 mt-2">
                         <button type="submit" class="btn btn-primary" form="job-filter">Lọc tin</button>
                         <a href="{% url 'jobs:job_list' %}" class="btn btn-soft">Xóa bộ lọc</a>
@@ -118,47 +128,7 @@
                 <div class="row row-cols-1 row-cols-md-2 g-3">
                     {% for job in jobs %}
                         <div class="col">
-                            <article class="portal-card portal-job-card">
-                                <div class="d-flex gap-3">
-                                    <a href="{% url 'company_detail' job.company_id %}" class="portal-logo" aria-hidden="true" tabindex="-1">{{ job.company.name|slice:":1"|upper }}</a>
-                                    <div class="flex-grow-1" style="min-width:0">
-                                        <div class="mb-1" data-job-badges data-created="{{ job.created_at|date:'Y-m-d' }}" data-deadline="{{ job.deadline|date:'Y-m-d' }}" hidden></div>
-                                        <h3 class="portal-job-title portal-clamp-2">
-                                            <a href="{% url 'jobs:job_detail' job.pk %}" title="{{ job.title }}">{{ job.title }}</a>
-                                        </h3>
-                                        <a href="{% url 'company_detail' job.company_id %}" class="portal-job-company portal-clamp-1 d-block mt-1">{{ job.company.name }}</a>
-                                    </div>
-                                </div>
-
-                                <div class="d-flex flex-wrap gap-2 mt-3">
-                                    {% if job.allowance %}
-                                        <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>{{ job.allowance|floatformat:"0g" }} ₫</span>
-                                    {% else %}
-                                        <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>Thỏa thuận</span>
-                                    {% endif %}
-                                    <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
-                                    <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
-                                    <span class="portal-tag">{{ job.get_work_mode_display }}</span>
-                                </div>
-
-                                {% with job_skills=job.skills.all %}
-                                    {% if job_skills %}
-                                        <div class="d-flex flex-wrap gap-1 mt-2">
-                                            {% for skill in job_skills|slice:":4" %}
-                                                <span class="badge rounded-pill text-bg-light border fw-medium">{{ skill.name }}</span>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                {% endwith %}
-
-                                <div class="d-flex align-items-center justify-content-between mt-auto pt-3">
-                                    <span class="small portal-muted">
-                                        <i class="bi bi-calendar-event me-1"></i>Hạn nộp: {{ job.deadline|date:"d/m/Y" }}
-                                        {% if job.category %}<span class="d-none d-sm-inline"> · {{ job.category.name }}</span>{% endif %}
-                                    </span>
-                                    <a href="{% url 'jobs:job_detail' job.pk %}" class="btn btn-sm btn-outline-primary">Xem chi tiết</a>
-                                </div>
-                            </article>
+                            {% include "jobs/job_card.html" %}
                         </div>
                     {% endfor %}
                 </div>

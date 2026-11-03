@@ -31,6 +31,7 @@ class JobAdmin(admin.ModelAdmin):
         'category',
         'job_type',
         'work_mode',
+        'salary_display',
         'location',
         'deadline',
         'is_active',

@@ -174,14 +174,38 @@ class RoleAccessTests(TestCase):
 
         self.assertEqual(employer_page.status_code, 200)
         self.assertContains(employer_page, 'Quản lý tin tuyển dụng')
-        self.assertEqual(student_page.status_code, 403)
+        self.assertEqual(student_page.status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse('applications:my_applications')).status_code,
+            403,
+        )
 
     def test_role_pages_require_login(self):
-        response = self.client.get(reverse('jobs:job_list'))
-        self.assertRedirects(
-            response,
-            f"{reverse('accounts:login')}?next={reverse('jobs:job_list')}",
+        url = reverse('applications:my_applications')
+        response = self.client.get(url)
+        self.assertRedirects(response, f"{reverse('accounts:login')}?next={url}")
+
+    def test_login_returns_to_allowed_next_page(self):
+        response = self.client.post(
+            reverse('accounts:login'),
+            {
+                'username': 'student',
+                'password': 'Safe-password-2026',
+                'next': reverse('applications:my_applications'),
+            },
         )
+        self.assertRedirects(response, reverse('applications:my_applications'))
+
+        self.client.logout()
+        response = self.client.post(
+            reverse('accounts:login'),
+            {
+                'username': 'student',
+                'password': 'Safe-password-2026',
+                'next': 'https://evil.example/phish',
+            },
+        )
+        self.assertRedirects(response, reverse('jobs:job_list'))
 
     def test_logout_uses_post_and_clears_session(self):
         self.client.force_login(self.student)

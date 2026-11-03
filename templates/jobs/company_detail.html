@@ -6,7 +6,7 @@
     <section class="portal-card mb-4">
         <div class="portal-company-hero"></div>
         <div class="portal-company-head d-flex flex-column flex-md-row gap-3 align-items-md-end">
-            <span class="portal-logo">{{ company.name|slice:":1"|upper }}</span>
+            <span class="portal-logo">{% include "jobs/logo_inner.html" %}</span>
             <div class="flex-grow-1" style="min-width:0">
                 <h1 class="h3 mb-2">{{ company.name }}</h1>
                 <div class="d-flex flex-wrap gap-2">
@@ -38,7 +38,7 @@
                     <div>
                         {% for job in jobs %}
                             <div class="portal-job-row">
-                                <span class="portal-logo d-none d-sm-grid">{{ company.name|slice:":1"|upper }}</span>
+                                <span class="portal-logo d-none d-sm-grid">{% include "jobs/logo_inner.html" %}</span>
                                 <div class="flex-grow-1" style="min-width:0">
                                     <a href="{% url 'jobs:job_detail' job.pk %}" class="fw-bold text-body portal-clamp-1">{{ job.title }}</a>
                                     <div class="d-flex flex-wrap gap-2 mt-2">

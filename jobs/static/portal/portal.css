@@ -314,6 +314,19 @@ h1, h2, h3, h4, h5, h6 {
     flex-shrink: 0;
 }
 
+.portal-logo:has(img) {
+    background: #fff;
+    overflow: hidden;
+    padding: 4px;
+}
+
+.portal-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
 .portal-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -830,6 +843,133 @@ select.portal-input {
     margin-top: -2.5rem;
     position: relative;
     z-index: 2;
+}
+
+/* ---------- Trang chủ ---------- */
+.portal-home-hero {
+    padding-bottom: 3rem;
+}
+
+.portal-home-menu ul a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding: .7rem 1rem;
+    color: var(--portal-ink);
+    font-weight: 500;
+    border-top: 1px solid #f1f5f9;
+}
+
+.portal-home-menu ul a:hover {
+    background: var(--portal-primary-soft);
+    color: var(--portal-primary);
+}
+
+.portal-home-panel {
+    border-radius: var(--portal-radius);
+    padding: 1.5rem;
+    color: #fff;
+    background: rgba(255, 255, 255, .1);
+    border: 1px solid rgba(255, 255, 255, .2);
+    backdrop-filter: blur(6px);
+}
+
+.portal-home-panel p {
+    color: rgba(255, 255, 255, .85);
+}
+
+.portal-home-stat {
+    border-radius: var(--portal-radius-sm);
+    padding: 1rem;
+    background: rgba(255, 255, 255, .12);
+    height: 100%;
+}
+
+.portal-home-stat strong {
+    display: block;
+    font-size: 1.8rem;
+    line-height: 1.1;
+}
+
+.portal-home-stat span {
+    font-size: .85rem;
+    color: rgba(255, 255, 255, .85);
+}
+
+.portal-category-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: .5rem;
+    padding: 1.5rem 1rem;
+    height: 100%;
+    color: var(--portal-ink);
+    transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+
+.portal-category-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--portal-shadow-hover);
+    border-color: #bfdbfe;
+    color: var(--portal-ink);
+}
+
+.portal-category-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    font-size: 1.8rem;
+    color: var(--portal-primary);
+    background: var(--portal-primary-soft);
+}
+
+.portal-home-companies {
+    background: #fff;
+    border-top: 1px solid var(--portal-border);
+    border-bottom: 1px solid var(--portal-border);
+}
+
+.portal-company-card {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    padding: 1rem;
+    height: 100%;
+    transition: box-shadow .15s, border-color .15s;
+}
+
+.portal-company-card:hover {
+    box-shadow: var(--portal-shadow-hover);
+    border-color: #bfdbfe;
+}
+
+.portal-cta {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 2rem;
+    border-radius: var(--portal-radius);
+    color: #fff;
+    background:
+        radial-gradient(circle at 90% 10%, rgba(255, 255, 255, .16), transparent 40%),
+        linear-gradient(135deg, var(--portal-primary), var(--portal-primary-deep));
+}
+
+.portal-cta p {
+    color: rgba(255, 255, 255, .85);
+}
+
+@media (min-width: 768px) {
+    .portal-cta {
+        flex-direction: row;
+        align-items: center;
+    }
 }
 
 /* ---------- Danh sách việc làm ---------- */

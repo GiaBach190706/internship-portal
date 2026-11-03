@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}{{ job.title }}{% endblock %}
+
+{% block content %}
+    <nav class="portal-breadcrumb" aria-label="Điều hướng">
+        <a href="{% url 'jobs:job_list' %}"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách việc làm</a>
+    </nav>
+
+    <section class="portal-card portal-page-header mb-4">
+        <div class="d-flex flex-column flex-md-row gap-3 align-items-md-center">
+            <a href="{% url 'company_detail' job.company_id %}" class="portal-logo" aria-hidden="true" tabindex="-1">{{ job.company.name|slice:":1"|upper }}</a>
+            <div class="flex-grow-1" style="min-width:0">
+                <div class="mb-1" data-job-badges data-created="{{ job.created_at|date:'Y-m-d' }}" data-deadline="{{ job.deadline|date:'Y-m-d' }}" hidden></div>
+                <h1 class="h3 mb-1">{{ job.title }}</h1>
+                <a href="{% url 'company_detail' job.company_id %}" class="fw-semibold">{{ job.company.name }}</a>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>{% if job.allowance %}{{ job.allowance|floatformat:"0g" }} ₫{% else %}Thỏa thuận{% endif %}</span>
+                    <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
+                    <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
+                    <span class="portal-tag">{{ job.get_work_mode_display }}</span>
+                    <span class="portal-tag"><i class="bi bi-calendar-event"></i>Hạn nộp {{ job.deadline|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+            <div class="flex-shrink-0">
+                {% if application %}
+                    <a href="{% url 'applications:my_applications' %}" class="btn btn-soft"><i class="bi bi-check2-circle me-1 text-success"></i>Đã ứng tuyển</a>
+                {% else %}
+                    <a href="#apply" class="btn btn-primary px-4"><i class="bi bi-send me-1"></i>Ứng tuyển ngay</a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <section class="portal-card portal-content-block mb-4">
+                <h2>Mô tả công việc</h2>
+                <div class="portal-prose">{{ job.description|linebreaksbr }}</div>
+            </section>
+
+            <section class="portal-card portal-content-block mb-4">
+                <h2>Yêu cầu ứng viên</h2>
+                <div class="portal-prose">{{ job.requirements|linebreaksbr }}</div>
+            </section>
+
+            <section class="portal-card portal-content-block mb-4">
+                <h2>Kỹ năng</h2>
+                {% with job_skills=job.skills.all %}
+                    {% if job_skills %}
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for skill in job_skills %}
+                                <span class="portal-tag portal-tag-primary">{{ skill.name }}</span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="portal-muted mb-0">Chưa có kỹ năng cụ thể.</p>
+                    {% endif %}
+                {% endwith %}
+            </section>
+
+            <section class="portal-card portal-content-block" id="apply">
+                <h2>Ứng tuyển vị trí này</h2>
+                {% if application %}
+                    <div class="portal-callout portal-callout-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <div>
+                            <strong>Bạn đã ứng tuyển tin này.</strong>
+                            <div class="mt-1">
+                                Nộp lúc {{ application.applied_at|date:"d/m/Y H:i" }} · Trạng thái:
+                                {% include "applications/status_badge.html" with application=application %}
+                            </div>
+                            <a href="{% url 'applications:my_applications' %}" class="d-inline-block mt-2 fw-semibold">Theo dõi đơn ứng tuyển <i class="bi bi-arrow-right"></i></a>
+                        </div>
+                    </div>
+                {% elif student_profile and student_profile.resume %}
+                    <form method="post" action="{% url 'jobs:apply' job.pk %}">
+                        {% csrf_token %}
+                        <div class="portal-field">
+                            <span class="portal-label">CV sẽ được gửi cùng đơn ứng tuyển</span>
+                            <div class="portal-file">
+                                <i class="bi bi-file-earmark-pdf"></i>
+                                <div class="flex-grow-1" style="min-width:0">
+                                    <div class="fw-semibold portal-clamp-1">{{ student_profile.resume.name|cut:"resumes/" }}</div>
+                                    <small class="portal-muted">CV trong hồ sơ của bạn</small>
+                                </div>
+                                <a href="{% url 'accounts:student_profile' %}" class="portal-icon-btn"><i class="bi bi-arrow-repeat"></i>Đổi CV</a>
+                            </div>
+                        </div>
+                        <div class="portal-field">
+                            <label for="id_cover_letter">Thư giới thiệu <span class="portal-muted fw-normal">(không bắt buộc)</span></label>
+                            <textarea name="cover_letter" id="id_cover_letter" rows="6"
+                                      placeholder="Giới thiệu ngắn về bản thân, lý do bạn phù hợp với vị trí này..."></textarea>
+                            <div class="portal-help">Một lá thư ngắn gọn, chân thành giúp hồ sơ của bạn nổi bật hơn.</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-send me-1"></i>Nộp đơn ứng tuyển</button>
+                    </form>
+                {% else %}
+                    <div class="portal-callout portal-callout-warning">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div>
+                            <strong>Bạn cần tải CV lên hồ sơ trước khi ứng tuyển.</strong>
+                            <div class="mt-1">Chỉ mất một phút: thêm CV dạng PDF, DOC hoặc DOCX (tối đa 5 MB).</div>
+                            <a href="{% url 'accounts:student_profile' %}" class="btn btn-primary btn-sm mt-3">Cập nhật hồ sơ</a>
+                        </div>
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <aside class="col-lg-4">
+            <div class="portal-sticky d-flex flex-column gap-4">
+                <section class="portal-card portal-content-block">
+                    <h2>Thông tin chung</h2>
+                    <ul class="portal-info-list">
+                        <li><i class="bi bi-grid"></i><div><small>Ngành nghề</small><strong>{{ job.category|default:"Chưa phân loại" }}</strong></div></li>
+                        <li><i class="bi bi-briefcase"></i><div><small>Loại công việc</small><strong>{{ job.get_job_type_display }}</strong></div></li>
+                        <li><i class="bi bi-laptop"></i><div><small>Hình thức</small><strong>{{ job.get_work_mode_display }}</strong></div></li>
+                        <li><i class="bi bi-geo-alt"></i><div><small>Địa điểm làm việc</small><strong>{{ job.location }}</strong></div></li>
+                        <li><i class="bi bi-cash-coin"></i><div><small>Phụ cấp/lương</small><strong>{% if job.allowance %}{{ job.allowance|floatformat:"0g" }} ₫{% else %}Thỏa thuận{% endif %}</strong></div></li>
+                        <li><i class="bi bi-calendar-event"></i><div><small>Hạn nộp</small><strong>{{ job.deadline|date:"d/m/Y" }}</strong></div></li>
+                    </ul>
+                </section>
+
+                <section class="portal-card portal-content-block">
+                    <div class="d-flex gap-3 align-items-center mb-3">
+                        <span class="portal-logo" style="width:52px;height:52px;font-size:1.3rem">{{ job.company.name|slice:":1"|upper }}</span>
+                        <div style="min-width:0">
+                            <small class="portal-muted d-block">Nhà tuyển dụng</small>
+                            <a href="{% url 'company_detail' job.company_id %}" class="fw-bold text-body portal-clamp-2">{{ job.company.name }}</a>
+                        </div>
+                    </div>
+                    {% if job.company.description %}
+                        <p class="portal-prose small portal-clamp-2 mb-3" style="-webkit-line-clamp:4">{{ job.company.description }}</p>
+                    {% endif %}
+                    <ul class="portal-info-list small">
+                        <li><i class="bi bi-pin-map"></i><div><small>Địa điểm công ty</small><strong>{{ job.company.location|default:"Chưa cập nhật" }}</strong></div></li>
+                        {% if job.company.website %}
+                            <li><i class="bi bi-globe2"></i><div><small>Website</small><strong><a href="{{ job.company.website }}" target="_blank" rel="noopener">{{ job.company.website }}</a></strong></div></li>
+                        {% endif %}
+                    </ul>
+                    <a href="{% url 'company_detail' job.company_id %}" class="btn btn-outline-primary w-100 mt-3">Xem trang công ty</a>
+                </section>
+            </div>
+        </aside>
+    </div>
+{% endblock %}

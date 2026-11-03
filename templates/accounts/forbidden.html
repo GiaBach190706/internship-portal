@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Không có quyền truy cập{% endblock %}
+
+{% block content %}
+    <div class="portal-card portal-error-page">
+        <div class="portal-error-code mb-2">403</div>
+        <h1 class="h4">Không có quyền truy cập</h1>
+        <p class="portal-muted mb-4">Tài khoản của bạn không có vai trò phù hợp để xem trang này.</p>
+        <a href="{% url 'accounts:home' %}" class="btn btn-primary"><i class="bi bi-house me-1"></i>Quay về trang phù hợp với vai trò</a>
+    </div>
+{% endblock %}

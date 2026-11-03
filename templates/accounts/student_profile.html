@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Hồ sơ sinh viên{% endblock %}
+
+{% block content %}
+{% with profile=form.instance %}
+    <div class="row g-4">
+        <aside class="col-lg-4">
+            <div class="portal-sticky d-flex flex-column gap-4">
+                <section class="portal-card text-center pb-4">
+                    <div class="portal-profile-cover"></div>
+                    <div class="portal-profile-avatar">{{ profile.full_name|default:user.username|slice:":1"|upper }}</div>
+                    <div class="px-3">
+                        <h1 class="h5 mb-1">{{ profile.full_name|default:user.username }}</h1>
+                        <p class="portal-muted small mb-2">{{ user.email|default:"Chưa có email" }}</p>
+                        {% if profile.school %}
+                            <p class="small mb-1"><i class="bi bi-bank me-1 text-primary"></i>{{ profile.school }}</p>
+                        {% endif %}
+                        {% if profile.field_of_study %}
+                            <p class="small mb-0"><i class="bi bi-book me-1 text-primary"></i>{{ profile.field_of_study }}</p>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <section class="portal-card portal-content-block">
+                    <h2>Mức độ hoàn thiện</h2>
+                    {% with skill_list=profile.skills.all %}
+                    <ul class="portal-checklist">
+                        <li class="{% if profile.full_name %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Họ tên</li>
+                        <li class="{% if profile.school %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Trường</li>
+                        <li class="{% if profile.field_of_study %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Ngành học</li>
+                        <li class="{% if skill_list %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Kỹ năng</li>
+                        <li class="{% if profile.interested_category %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Ngành nghề quan tâm</li>
+                        <li class="{% if profile.resume %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>CV (bắt buộc để ứng tuyển)</li>
+                    </ul>
+                    {% endwith %}
+                    {% if not profile.resume %}
+                        <div class="portal-callout portal-callout-warning mt-3 small">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                            <div>Bạn chưa có CV. Hãy tải CV lên để có thể ứng tuyển.</div>
+                        </div>
+                    {% endif %}
+                </section>
+            </div>
+        </aside>
+
+        <div class="col-lg-8">
+            <form method="post" enctype="multipart/form-data" class="portal-card portal-content-block" novalidate>
+                {% csrf_token %}
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+                    <div>
+                        <h1 class="h4 mb-1">Hồ sơ sinh viên</h1>
+                        <p class="portal-muted mb-0 small">Thông tin đầy đủ giúp nhà tuyển dụng hiểu rõ hơn về bạn.</p>
+                    </div>
+                    <a href="{% url 'jobs:job_list' %}" class="btn btn-soft btn-sm"><i class="bi bi-search me-1"></i>Tìm việc làm</a>
+                </div>
+
+                {% if form.non_field_errors %}
+                    <div class="portal-form-alert" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+                    </div>
+                {% elif form.errors %}
+                    <div class="portal-form-alert" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <div>Vui lòng kiểm tra lại các trường được đánh dấu bên dưới.</div>
+                    </div>
+                {% endif %}
+
+                <fieldset class="portal-form-section">
+                    <legend>Thông tin cá nhân</legend>
+                    {% include "accounts/form_field.html" with field=form.full_name %}
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.school %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.field_of_study %}</div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>Định hướng nghề nghiệp</legend>
+                    {% include "accounts/form_field.html" with field=form.interested_category %}
+                    {% include "accounts/form_field.html" with field=form.skills %}
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>CV của bạn</legend>
+                    {% if profile.resume %}
+                        <div class="portal-file mb-3">
+                            <i class="bi bi-file-earmark-pdf"></i>
+                            <div class="flex-grow-1" style="min-width:0">
+                                <div class="fw-semibold portal-clamp-1">CV hiện tại: {{ profile.resume.name|cut:"resumes/" }}</div>
+                                <small class="portal-muted">Tải file mới bên dưới nếu muốn thay thế.</small>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% include "accounts/form_field.html" with field=form.resume %}
+                    <div class="portal-help mt-n2">Chấp nhận PDF, DOC, DOCX, tối đa 5 MB.</div>
+                </fieldset>
+
+                <div class="d-flex justify-content-end">
+                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-1"></i>Lưu hồ sơ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endwith %}
+{% endblock %}

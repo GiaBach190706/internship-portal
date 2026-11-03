@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Đơn ứng tuyển của tôi{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Đơn ứng tuyển của tôi</h1>
+            <p class="portal-muted mb-0">Theo dõi trạng thái các đơn bạn đã nộp.</p>
+        </div>
+        <a href="{% url 'jobs:job_list' %}" class="btn btn-primary"><i class="bi bi-search me-1"></i>Tìm thêm việc làm</a>
+    </div>
+
+    {% if applications %}
+        <div class="portal-card overflow-hidden d-none d-md-block">
+            <div class="table-responsive">
+                <table class="table portal-table">
+                    <thead>
+                        <tr>
+                            <th>Tin tuyển dụng</th>
+                            <th>Công ty</th>
+                            <th>Ngày nộp</th>
+                            <th>Trạng thái</th>
+                            <th>Cập nhật trạng thái</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for application in applications %}
+                            <tr>
+                                <td class="fw-semibold">
+                                    {% if application.job.is_active %}
+                                        <a href="{% url 'jobs:job_detail' application.job.pk %}" class="text-body">{{ application.job.title }}</a>
+                                    {% else %}
+                                        {{ application.job.title }}
+                                        <span class="d-block small portal-muted fw-normal">Tin đã ngừng hiển thị</span>
+                                    {% endif %}
+                                </td>
+                                <td><a href="{% url 'company_detail' application.job.company_id %}" class="text-body">{{ application.job.company.name }}</a></td>
+                                <td class="text-nowrap">{{ application.applied_at|date:"d/m/Y H:i" }}</td>
+                                <td>{% include "applications/status_badge.html" %}</td>
+                                <td class="text-nowrap portal-muted">{{ application.status_updated_at|date:"d/m/Y H:i" }}</td>
+                                <td class="text-end">
+                                    {% if application.status == "submitted" %}
+                                        <form method="post" action="{% url 'applications:withdraw' application.pk %}" onsubmit="return confirm('Bạn chắc chắn muốn rút đơn này?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="portal-icon-btn is-danger"><i class="bi bi-x-circle"></i>Rút đơn</button>
+                                        </form>
+                                    {% else %}
+                                        <span class="portal-muted small">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="d-md-none d-flex flex-column gap-3">
+            {% for application in applications %}
+                <article class="portal-card p-3">
+                    <div class="d-flex justify-content-between gap-2 mb-2">
+                        <h2 class="h6 mb-0">
+                            {% if application.job.is_active %}
+                                <a href="{% url 'jobs:job_detail' application.job.pk %}" class="text-body">{{ application.job.title }}</a>
+                            {% else %}
+                                {{ application.job.title }}
+                            {% endif %}
+                        </h2>
+                        {% include "applications/status_badge.html" %}
+                    </div>
+                    <p class="small portal-muted mb-2">{{ application.job.company.name }}</p>
+                    <div class="small d-flex flex-column gap-1">
+                        <span><i class="bi bi-calendar-check me-1"></i>Ngày nộp: {{ application.applied_at|date:"d/m/Y H:i" }}</span>
+                        <span><i class="bi bi-clock-history me-1"></i>Cập nhật: {{ application.status_updated_at|date:"d/m/Y H:i" }}</span>
+                    </div>
+                    {% if application.status == "submitted" %}
+                        <form method="post" action="{% url 'applications:withdraw' application.pk %}" class="mt-3" onsubmit="return confirm('Bạn chắc chắn muốn rút đơn này?');">
+                            {% csrf_token %}
+                            <button type="submit" class="portal-icon-btn is-danger w-100 justify-content-center"><i class="bi bi-x-circle"></i>Rút đơn</button>
+                        </form>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="portal-card portal-empty">
+            <div class="portal-empty-icon"><i class="bi bi-send"></i></div>
+            <h2 class="h5">Bạn chưa nộp đơn ứng tuyển nào.</h2>
+            <p class="portal-muted">Khám phá các cơ hội thực tập đang mở và ứng tuyển ngay hôm nay.</p>
+            <a href="{% url 'jobs:job_list' %}" class="btn btn-primary">Khám phá việc làm</a>
+        </div>
+    {% endif %}
+{% endblock %}

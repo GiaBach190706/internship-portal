@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Đơn ứng tuyển - {{ job.title }}{% endblock %}
+
+{% block content %}
+    <nav class="portal-breadcrumb" aria-label="Điều hướng">
+        <a href="{% url 'jobs:employer_dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Quay lại quản lý tin</a>
+    </nav>
+
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4">
+        <div style="min-width:0">
+            <p class="portal-muted mb-1"><i class="bi bi-building me-1"></i>Công ty: {{ job.company.name }}</p>
+            <h1 class="h3 mb-1">Đơn ứng tuyển: {{ job.title }}</h1>
+            <span class="portal-muted small">Tổng cộng <strong class="text-primary">{{ page_obj.paginator.count }}</strong> đơn phù hợp bộ lọc</span>
+        </div>
+
+        <form method="get" class="d-flex flex-column flex-sm-row gap-2 align-items-sm-end">
+            <div>
+                <label for="id_status" class="portal-label small">Lọc theo trạng thái</label>
+                <select name="status" id="id_status" class="portal-input py-2">
+                    <option value="">Tất cả trạng thái</option>
+                    {% for value, label in statuses %}
+                        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="id_sort" class="portal-label small">Sắp xếp theo ngày nộp</label>
+                <select name="sort" id="id_sort" class="portal-input py-2">
+                    <option value="newest" {% if selected_sort == "newest" %}selected{% endif %}>Mới nhất</option>
+                    <option value="oldest" {% if selected_sort == "oldest" %}selected{% endif %}>Cũ nhất</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Lọc đơn</button>
+        </form>
+    </div>
+
+    {% if applications %}
+        <div class="portal-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table portal-table">
+                    <thead>
+                        <tr>
+                            <th>Sinh viên</th>
+                            <th>Trường</th>
+                            <th>Ngành</th>
+                            <th>Ngày nộp</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for application in applications %}
+                            <tr>
+                                <td style="min-width:200px">
+                                    <div class="d-flex align-items-center gap-2">
+                                        {% if application.student.student_profile %}
+                                            <span class="portal-mini-avatar">{{ application.student.student_profile.full_name|slice:":1"|upper }}</span>
+                                            <span class="fw-semibold">{{ application.student.student_profile.full_name }}</span>
+                                        {% else %}
+                                            <span class="portal-mini-avatar">{{ application.student.username|slice:":1"|upper }}</span>
+                                            <span class="fw-semibold">{{ application.student.username }}</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td>{{ application.student.student_profile.school|default:"—" }}</td>
+                                <td>{{ application.student.student_profile.field_of_study|default:"—" }}</td>
+                                <td class="text-nowrap">{{ application.applied_at|date:"d/m/Y H:i" }}</td>
+                                <td>{% include "applications/status_badge.html" %}</td>
+                                <td class="text-end">
+                                    <a href="{% url 'jobs:employer_application_detail' application.pk %}" class="portal-icon-btn is-primary">Xem đơn<i class="bi bi-arrow-right"></i></a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="portal-card portal-empty">
+            <div class="portal-empty-icon"><i class="bi bi-inbox"></i></div>
+            <h2 class="h5">Không có đơn ứng tuyển phù hợp.</h2>
+            <p class="portal-muted mb-0">Hãy thử đổi bộ lọc trạng thái hoặc quay lại sau.</p>
+        </div>
+    {% endif %}
+
+    {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="portal-pagination mt-4" aria-label="Phân trang đơn ứng tuyển">
+            {% if page_obj.has_previous %}
+                <a class="page-link-btn" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i>Trang trước</a>
+            {% endif %}
+            <span class="page-current">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+                <a class="page-link-btn" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Trang sau<i class="bi bi-chevron-right"></i></a>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

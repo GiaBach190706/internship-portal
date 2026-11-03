@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Chỉnh sửa hồ sơ công ty{% endblock %}
+
+{% block content %}
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+                <div>
+                    <h1 class="h3 mb-1">Chỉnh sửa hồ sơ công ty</h1>
+                    <p class="portal-muted mb-0">Hồ sơ đầy đủ giúp sinh viên tin tưởng và ứng tuyển nhiều hơn.</p>
+                </div>
+                <a href="{% url 'company_detail' form.instance.pk %}" class="btn btn-soft" target="_blank" rel="noopener"><i class="bi bi-eye me-1"></i>Xem trang công khai</a>
+            </div>
+
+            <form method="post" class="portal-card portal-content-block" novalidate>
+                {% csrf_token %}
+                {% if form.errors %}
+                    <div class="portal-form-alert" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% empty %}Vui lòng kiểm tra lại các trường được đánh dấu bên dưới.{% endfor %}</div>
+                    </div>
+                {% endif %}
+
+                <fieldset class="portal-form-section">
+                    <legend>Thông tin cơ bản</legend>
+                    {% include "accounts/form_field.html" with field=form.name %}
+                    {% include "accounts/form_field.html" with field=form.description %}
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>Liên hệ &amp; quy mô</legend>
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.website %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.company_size %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.location %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.address %}</div>
+                    </div>
+                </fieldset>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'jobs:employer_dashboard' %}" class="btn btn-soft">Hủy</a>
+                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-1"></i>Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

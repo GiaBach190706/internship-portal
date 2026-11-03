@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}{{ company.name }}{% endblock %}
+
+{% block content %}
+    <section class="portal-card mb-4">
+        <div class="portal-company-hero"></div>
+        <div class="portal-company-head d-flex flex-column flex-md-row gap-3 align-items-md-end">
+            <span class="portal-logo">{{ company.name|slice:":1"|upper }}</span>
+            <div class="flex-grow-1" style="min-width:0">
+                <h1 class="h3 mb-2">{{ company.name }}</h1>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if company.location %}<span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ company.location }}</span>{% endif %}
+                    {% if company.get_company_size_display %}<span class="portal-tag"><i class="bi bi-people"></i>{{ company.get_company_size_display }} nhân viên</span>{% endif %}
+                    <span class="portal-tag portal-tag-primary"><i class="bi bi-briefcase"></i>{{ page_obj.paginator.count }} vị trí đang tuyển</span>
+                </div>
+            </div>
+            {% if company.website %}
+                <a href="{{ company.website }}" target="_blank" rel="noopener" class="btn btn-outline-primary flex-shrink-0"><i class="bi bi-globe2 me-1"></i>Website</a>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            {% if company.description %}
+                <section class="portal-card portal-content-block mb-4">
+                    <h2>Giới thiệu công ty</h2>
+                    <div class="portal-prose">{{ company.description|linebreaksbr }}</div>
+                </section>
+            {% endif %}
+
+            <section class="portal-card overflow-hidden">
+                <div class="portal-content-block pb-2">
+                    <h2 class="mb-0">Các vị trí đang tuyển</h2>
+                </div>
+                {% if jobs %}
+                    <div>
+                        {% for job in jobs %}
+                            <div class="portal-job-row">
+                                <span class="portal-logo d-none d-sm-grid">{{ company.name|slice:":1"|upper }}</span>
+                                <div class="flex-grow-1" style="min-width:0">
+                                    <a href="{% url 'jobs:job_detail' job.pk %}" class="fw-bold text-body portal-clamp-1">{{ job.title }}</a>
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
+                                        <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
+                                        {% if job.category %}<span class="portal-tag">{{ job.category.name }}</span>{% endif %}
+                                    </div>
+                                </div>
+                                <div class="text-end flex-shrink-0">
+                                    <small class="portal-muted d-block">Hạn nộp</small>
+                                    <strong class="small">{{ job.deadline|date:"d/m/Y" }}</strong>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="portal-empty pt-2">
+                        <div class="portal-empty-icon"><i class="bi bi-briefcase"></i></div>
+                        <p class="portal-muted mb-0">Hiện công ty chưa có tin tuyển dụng phù hợp.</p>
+                    </div>
+                {% endif %}
+            </section>
+
+            {% if page_obj.paginator.num_pages > 1 %}
+                <nav class="portal-pagination mt-4" aria-label="Phân trang tin tuyển dụng">
+                    {% if page_obj.has_previous %}
+                        <a class="page-link-btn" href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i>Trang trước</a>
+                    {% endif %}
+                    <span class="page-current">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                    {% if page_obj.has_next %}
+                        <a class="page-link-btn" href="?page={{ page_obj.next_page_number }}">Trang sau<i class="bi bi-chevron-right"></i></a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        </div>
+
+        <aside class="col-lg-4">
+            <section class="portal-card portal-content-block portal-sticky">
+                <h2>Thông tin liên hệ</h2>
+                <ul class="portal-info-list">
+                    <li><i class="bi bi-geo-alt"></i><div><small>Địa điểm</small><strong>{{ company.location|default:"Chưa cập nhật" }}</strong></div></li>
+                    <li><i class="bi bi-signpost-2"></i><div><small>Địa chỉ</small><strong>{{ company.address|default:"Chưa cập nhật" }}</strong></div></li>
+                    <li><i class="bi bi-people"></i><div><small>Quy mô</small><strong>{{ company.get_company_size_display|default:"Chưa cập nhật" }}</strong></div></li>
+                    <li><i class="bi bi-globe2"></i><div><small>Website</small><strong>{% if company.website %}<a href="{{ company.website }}" target="_blank" rel="noopener">{{ company.website }}</a>{% else %}Chưa cập nhật{% endif %}</strong></div></li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+{% endblock %}

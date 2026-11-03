@@ -1,0 +1,17 @@
+<div class="portal-field{% if field.errors %} has-error{% endif %}" data-widget="{{ field.widget_type }}">
+    {% if field.widget_type == "checkbox" %}
+        <div class="portal-check">
+            {{ field }}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        </div>
+    {% else %}
+        <label for="{{ field.id_for_label }}">
+            {{ field.label }}{% if field.field.required or required %} <span class="portal-required">*</span>{% endif %}
+        </label>
+        {{ field }}
+    {% endif %}
+    {% if field.help_text %}<div class="portal-help">{{ field.help_text|safe }}</div>{% endif %}
+    {% for error in field.errors %}
+        <div class="portal-error"><i class="bi bi-exclamation-circle-fill"></i><span>{{ error }}</span></div>
+    {% endfor %}
+</div>

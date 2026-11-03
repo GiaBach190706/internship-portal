@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Chi tiết đơn ứng tuyển{% endblock %}
+
+{% block content %}
+    <nav class="portal-breadcrumb" aria-label="Điều hướng">
+        <a href="{% url 'jobs:employer_job_applications' application.job.pk %}"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách đơn</a>
+    </nav>
+
+    <section class="portal-card portal-page-header mb-4">
+        <div class="d-flex flex-column flex-md-row gap-3 align-items-md-center">
+            <span class="portal-profile-avatar m-0 flex-shrink-0" style="width:72px;height:72px;font-size:1.6rem;border:0">
+                {% if profile %}{{ profile.full_name|slice:":1"|upper }}{% else %}{{ application.student.username|slice:":1"|upper }}{% endif %}
+            </span>
+            <div class="flex-grow-1" style="min-width:0">
+                <p class="portal-muted small mb-1">Chi tiết đơn ứng tuyển</p>
+                <h1 class="h4 mb-1">{% if profile %}{{ profile.full_name }}{% else %}{{ application.student.username }}{% endif %}</h1>
+                <p class="mb-0">Ứng tuyển vị trí <strong>{{ application.job.title }}</strong> · {{ application.job.company.name }}</p>
+            </div>
+            <div class="flex-shrink-0">{% include "applications/status_badge.html" %}</div>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <section class="portal-card portal-content-block mb-4">
+                <h2>Hồ sơ sinh viên</h2>
+                {% if profile %}
+                    <ul class="portal-info-list mb-3">
+                        <li><i class="bi bi-bank"></i><div><small>Trường</small><strong>{{ profile.school|default:"Chưa cập nhật" }}</strong></div></li>
+                        <li><i class="bi bi-book"></i><div><small>Ngành</small><strong>{{ profile.field_of_study|default:"Chưa cập nhật" }}</strong></div></li>
+                        <li><i class="bi bi-envelope"></i><div><small>Email</small><strong>{{ application.student.email|default:"Chưa cập nhật" }}</strong></div></li>
+                    </ul>
+                    <span class="portal-label">Kỹ năng</span>
+                    {% with profile_skills=profile.skills.all %}
+                        {% if profile_skills %}
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                {% for skill in profile_skills %}<span class="portal-tag portal-tag-primary">{{ skill.name }}</span>{% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="portal-muted">Chưa cập nhật kỹ năng.</p>
+                        {% endif %}
+                    {% endwith %}
+                    {% if profile.resume %}
+                        <div class="portal-file">
+                            <i class="bi bi-file-earmark-pdf"></i>
+                            <div class="flex-grow-1" style="min-width:0">
+                                <div class="fw-semibold">CV của ứng viên</div>
+                                <small class="portal-muted">File được tải qua liên kết bảo mật</small>
+                            </div>
+                            <a href="{% url 'jobs:application_resume' application.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-download me-1"></i>Tải CV</a>
+                        </div>
+                    {% else %}
+                        <div class="portal-callout portal-callout-warning"><i class="bi bi-exclamation-triangle-fill"></i><div>Sinh viên chưa tải CV lên.</div></div>
+                    {% endif %}
+                {% else %}
+                    <div class="portal-callout portal-callout-info"><i class="bi bi-info-circle-fill"></i><div>Sinh viên chưa tạo hồ sơ.</div></div>
+                {% endif %}
+            </section>
+
+            <section class="portal-card portal-content-block">
+                <h2>Thư giới thiệu</h2>
+                {% if application.cover_letter %}
+                    <div class="portal-prose">{{ application.cover_letter|linebreaksbr }}</div>
+                {% else %}
+                    <p class="portal-muted mb-0">Không có thư giới thiệu.</p>
+                {% endif %}
+            </section>
+        </div>
+
+        <aside class="col-lg-4">
+            <div class="portal-sticky d-flex flex-column gap-4">
+                <section class="portal-card portal-content-block">
+                    <h2>Tiến trình</h2>
+                    <ul class="portal-info-list">
+                        <li><i class="bi bi-calendar-check"></i><div><small>Ngày nộp</small><strong>{{ application.applied_at|date:"d/m/Y H:i" }}</strong></div></li>
+                        <li><i class="bi bi-flag"></i><div><small>Trạng thái</small><strong>{{ application.get_status_display }}</strong></div></li>
+                        <li><i class="bi bi-clock-history"></i><div><small>Cập nhật trạng thái gần nhất</small><strong>{{ application.status_updated_at|date:"d/m/Y H:i" }}</strong></div></li>
+                    </ul>
+                </section>
+
+                <section class="portal-card portal-content-block">
+                    <h2>Cập nhật trạng thái</h2>
+                    {% if can_update_status %}
+                        <form method="post" novalidate>
+                            {% csrf_token %}
+                            {% for field in form %}
+                                {% include "accounts/form_field.html" with field=field %}
+                            {% endfor %}
+                            <p class="portal-help mt-n2"><i class="bi bi-lock me-1"></i>Ghi chú nội bộ chỉ người quản lý đơn nhìn thấy.</p>
+                            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2 me-1"></i>Lưu trạng thái</button>
+                        </form>
+                    {% else %}
+                        <div class="portal-callout portal-callout-info">
+                            <i class="bi bi-lock-fill"></i>
+                            <div>Đơn đã kết thúc hoặc đã được sinh viên rút; không thể đổi trạng thái.</div>
+                        </div>
+                        {% if application.internal_note %}
+                            <span class="portal-label mt-3">Ghi chú nội bộ</span>
+                            <div class="portal-prose small">{{ application.internal_note|linebreaksbr }}</div>
+                        {% endif %}
+                    {% endif %}
+                </section>
+            </div>
+        </aside>
+    </div>
+{% endblock %}

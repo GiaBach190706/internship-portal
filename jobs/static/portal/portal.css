@@ -553,6 +553,35 @@ select.portal-input {
     margin-bottom: .5rem;
 }
 
+.portal-chips.is-scrollable {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.portal-chip-group {
+    width: 100%;
+}
+
+.portal-chip-group + .portal-chip-group {
+    border-top: 1px dashed var(--portal-border);
+    padding-top: .6rem;
+}
+
+.portal-chip-group-label {
+    font-size: .75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--portal-muted);
+    margin-bottom: .45rem;
+}
+
+.portal-chip-group-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
 /* ---------- Xác thực (đăng nhập / đăng ký) ---------- */
 .portal-auth {
     padding: 2.5rem 0 3.5rem;

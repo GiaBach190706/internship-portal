@@ -5,10 +5,11 @@ from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
 
 from accounts.models import StudentProfile, User
+from jobs.forms import SkillInputMixin
 from jobs.models import Category, Company, Skill
 
 
-class RegistrationForm(UserCreationForm):
+class RegistrationForm(SkillInputMixin, UserCreationForm):
     email = forms.EmailField(label='Email')
     role = forms.ChoiceField(
         label='Vai trò',
@@ -62,7 +63,9 @@ class RegistrationForm(UserCreationForm):
                     school=self.cleaned_data['school'],
                     field_of_study=self.cleaned_data['field_of_study'],
                 )
-                profile.skills.set(self.cleaned_data['skills'])
+                profile.skills.set(
+                    [*self.cleaned_data['skills'], *self.new_skill_objects()],
+                )
             else:
                 Company.objects.create(
                     employer=user,
@@ -73,7 +76,7 @@ class RegistrationForm(UserCreationForm):
         return user
 
 
-class StudentProfileForm(forms.ModelForm):
+class StudentProfileForm(SkillInputMixin, forms.ModelForm):
     MAX_RESUME_SIZE = 5 * 1024 * 1024
     ALLOWED_RESUME_SIGNATURES = {
         '.pdf': (b'%PDF-',),
@@ -99,6 +102,10 @@ class StudentProfileForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['interested_category'].queryset = Category.objects.all()
         self.fields['resume'].required = False
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        self.instance.skills.add(*self.new_skill_objects())
 
     def clean_resume(self):
         resume = self.cleaned_data.get('resume')

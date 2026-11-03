@@ -31,7 +31,28 @@ class Category(models.Model):
 
 
 class Skill(models.Model):
+    class Group(models.TextChoices):
+        SOFT = 'soft', 'Kỹ năng mềm'
+        LANGUAGE = 'language', 'Ngoại ngữ'
+        OFFICE = 'office', 'Tin học văn phòng'
+        IT = 'it', 'Công nghệ thông tin'
+        MARKETING = 'marketing', 'Marketing - Truyền thông'
+        SALES = 'sales', 'Kinh doanh - Chăm sóc khách hàng'
+        FINANCE = 'finance', 'Kế toán - Tài chính'
+        DESIGN = 'design', 'Thiết kế - Sáng tạo'
+        HR = 'hr', 'Nhân sự - Hành chính - Pháp lý'
+        OPERATIONS = 'operations', 'Vận hành - Logistics - Sản xuất'
+        SERVICE = 'service', 'Giáo dục - Y tế - Dịch vụ'
+        OTHER = 'other', 'Kỹ năng khác'
+
     name = models.CharField('kỹ năng', max_length=100, unique=True)
+    group = models.CharField(
+        'nhóm kỹ năng',
+        max_length=20,
+        choices=Group.choices,
+        default=Group.OTHER,
+        db_index=True,
+    )
 
     class Meta:
         ordering = ['name']
@@ -40,6 +61,19 @@ class Skill(models.Model):
 
     def __str__(self):
         return self.name
+
+
+def grouped_skill_choices(skills=None):
+    """Danh sách lựa chọn kỹ năng dạng [(tên nhóm, [(id, tên), ...]), ...] theo thứ tự nhóm."""
+    skills = Skill.objects.all() if skills is None else skills
+    by_group = {}
+    for skill in skills:
+        by_group.setdefault(skill.group, []).append((skill.pk, skill.name))
+    return [
+        (label, by_group[value])
+        for value, label in Skill.Group.choices
+        if value in by_group
+    ]
 
 
 class Company(models.Model):

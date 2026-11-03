@@ -74,6 +74,19 @@ class RegistrationTests(TestCase):
         self.assertContains(response, 'name="interested_categories"')
         self.assertNotContains(response, 'name="skills"')
 
+    def test_school_and_major_inputs_offer_suggestions_but_accept_free_text(self):
+        response = self.client.get(reverse('accounts:register'))
+        self.assertContains(response, 'portal/data/universities.json')
+        self.assertContains(response, 'portal/data/majors.json')
+
+        response = self.client.post(
+            reverse('accounts:register'),
+            student_registration_data(school='Trường Cao đẳng ABC', field_of_study='Ngành tự nhập'),
+        )
+        self.assertRedirects(response, reverse('accounts:login'))
+        profile = User.objects.get(username='student1').student_profile
+        self.assertEqual(profile.school, 'Trường Cao đẳng ABC')
+
     def test_employer_registration_requires_company_industry(self):
         response = self.client.post(
             reverse('accounts:register'),

@@ -259,7 +259,13 @@
                     var key = normalize(label + ' ' + extra.join(' '));
                     // Cho phép gõ tắt "dh" / "dhqg" / "hv" thay cho "đại học" / "học viện".
                     key += ' ' + key.replace(/dai hoc quoc gia/g, 'dhqg').replace(/dai hoc/g, 'dh').replace(/hoc vien/g, 'hv');
-                    return { label: label, meta: extra.join(' · '), key: key, labelKey: normalize(label) };
+                    return {
+                        label: label,
+                        meta: extra.join(' · '),
+                        key: key,
+                        labelKey: normalize(label),
+                        labelChars: normalizeChars(label)
+                    };
                 });
             }).catch(function () {
                 return [];
@@ -268,54 +274,119 @@
         return suggestionCache[url];
     }
 
+    // Chuẩn hóa từng ký tự (giữ nguyên độ dài) để tô đậm đúng vị trí phần chữ khớp.
+    function normalizeChars(text) {
+        return text.split('').map(function (char) {
+            return char.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').charAt(0) || char;
+        }).join('');
+    }
+
+    function highlight(label, labelChars, tokens) {
+        var span = el('span');
+        var marked = new Array(label.length).fill(false);
+        tokens.forEach(function (token) {
+            var index = labelChars.indexOf(token);
+            if (index !== -1) {
+                for (var i = index; i < index + token.length; i += 1) { marked[i] = true; }
+            }
+        });
+        var buffer = '';
+        var bufferMarked = false;
+        function flush() {
+            if (!buffer) { return; }
+            span.appendChild(bufferMarked ? el('mark', '', buffer) : document.createTextNode(buffer));
+            buffer = '';
+        }
+        for (var i = 0; i < label.length; i += 1) {
+            if (marked[i] !== bufferMarked) {
+                flush();
+                bufferMarked = marked[i];
+            }
+            buffer += label[i];
+        }
+        flush();
+        return span;
+    }
+
+    // Ô chọn dạng combobox: bấm vào là xổ toàn bộ danh sách để cuộn chọn, gõ chữ thì lọc ngay
+    // (không dấu, viết tắt) và tô đậm phần khớp. Vẫn cho phép tự nhập nếu không có trong danh sách.
     function setupSuggestInputs() {
         document.querySelectorAll('input[data-suggest]').forEach(function (input) {
             var url = input.getAttribute('data-suggest');
             var wrap = el('div', 'portal-suggest');
             input.parentNode.insertBefore(wrap, input);
             wrap.appendChild(input);
-            var menu = el('div', 'portal-tags-menu');
+
+            var toggle = el('button', 'portal-suggest-toggle');
+            toggle.type = 'button';
+            toggle.tabIndex = -1;
+            toggle.setAttribute('aria-label', 'Mở danh sách');
+            toggle.innerHTML = '<i class="bi bi-chevron-down"></i>';
+            wrap.appendChild(toggle);
+
+            var menu = el('div', 'portal-tags-menu portal-suggest-menu');
             menu.setAttribute('role', 'listbox');
             menu.hidden = true;
             wrap.appendChild(menu);
             input.setAttribute('role', 'combobox');
             input.setAttribute('aria-autocomplete', 'list');
+            input.setAttribute('aria-expanded', 'false');
 
             var entries = [];
             var matches = [];
             var activeIndex = 0;
+            var filtering = false;
 
-            function search() {
-                var keyword = normalize(input.value);
-                if (!keyword) { return []; }
-                var tokens = keyword.split(/\s+/);
-                var found = entries.filter(function (entry) {
+            function currentTokens() {
+                return filtering ? normalize(input.value).split(/\s+/).filter(Boolean) : [];
+            }
+
+            function search(tokens) {
+                if (!tokens.length) { return entries; }
+                var keyword = tokens.join(' ');
+                return entries.filter(function (entry) {
                     return tokens.every(function (token) { return entry.key.indexOf(token) !== -1; });
-                });
-                found.sort(function (a, b) {
+                }).sort(function (a, b) {
                     var aStarts = a.labelKey.indexOf(keyword) === 0 ? 0 : 1;
                     var bStarts = b.labelKey.indexOf(keyword) === 0 ? 0 : 1;
                     return aStarts - bStarts || a.label.length - b.label.length;
                 });
-                return found.slice(0, 8);
+            }
+
+            function setOpen(open) {
+                menu.hidden = !open;
+                wrap.classList.toggle('is-open', open);
+                input.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            function scrollToActive() {
+                var active = menu.querySelector('.is-active');
+                if (active) { active.scrollIntoView({ block: 'nearest' }); }
             }
 
             function renderMenu() {
-                matches = search();
+                var tokens = currentTokens();
+                matches = search(tokens).slice(0, 300);
                 menu.innerHTML = '';
-                if (!input.value.trim()) {
-                    menu.hidden = true;
-                    return;
-                }
                 if (!matches.length) {
-                    menu.appendChild(el('div', 'portal-tags-empty', 'Không có trong danh sách gợi ý. Bạn cứ nhập đầy đủ tên.'));
+                    menu.appendChild(el('div', 'portal-tags-empty', 'Không có trong danh sách. Bạn cứ nhập đầy đủ tên rồi tiếp tục.'));
+                } else if (!tokens.length) {
+                    menu.appendChild(el('div', 'portal-tags-menu-title', 'Gõ để lọc nhanh · ' + entries.length + ' lựa chọn'));
                 }
                 activeIndex = Math.min(activeIndex, Math.max(matches.length - 1, 0));
                 matches.forEach(function (entry, index) {
-                    var row = el('button', 'portal-tags-option' + (index === activeIndex ? ' is-active' : ''));
+                    var isSelected = entry.label === input.value;
+                    var row = el('button', 'portal-tags-option' +
+                        (index === activeIndex ? ' is-active' : '') +
+                        (isSelected ? ' is-selected' : ''));
                     row.type = 'button';
                     row.setAttribute('role', 'option');
-                    row.appendChild(el('span', '', entry.label));
+                    row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+                    var text = el('span', 'portal-suggest-label');
+                    var check = el('i', 'bi ' + (isSelected ? 'bi-check-circle-fill' : 'bi-circle'));
+                    text.appendChild(check);
+                    text.appendChild(highlight(entry.label, entry.labelChars, tokens));
+                    row.appendChild(text);
                     if (entry.meta) { row.appendChild(el('small', '', entry.meta)); }
                     row.addEventListener('mousedown', function (event) {
                         event.preventDefault();
@@ -323,40 +394,68 @@
                     });
                     menu.appendChild(row);
                 });
-                menu.hidden = false;
+                setOpen(true);
+            }
+
+            function open() {
+                loadSuggestions(url).then(function (rows) {
+                    entries = rows;
+                    filtering = false;
+                    var selected = entries.findIndex(function (entry) { return entry.label === input.value; });
+                    activeIndex = selected === -1 ? 0 : selected;
+                    renderMenu();
+                    scrollToActive();
+                });
             }
 
             function choose(entry) {
                 if (!entry) { return; }
                 input.value = entry.label;
-                menu.hidden = true;
+                filtering = false;
+                setOpen(false);
+                input.dispatchEvent(new Event('change', { bubbles: true }));
             }
 
-            input.addEventListener('focus', function () {
-                loadSuggestions(url).then(function (rows) {
-                    entries = rows;
-                    if (document.activeElement === input) { renderMenu(); }
-                });
+            input.addEventListener('focus', open);
+            input.addEventListener('click', function () {
+                if (menu.hidden) { open(); }
+            });
+            toggle.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+                if (menu.hidden) {
+                    input.focus();
+                    open();
+                } else {
+                    setOpen(false);
+                }
             });
             input.addEventListener('input', function () {
+                filtering = true;
                 activeIndex = 0;
                 renderMenu();
+                menu.scrollTop = 0;
             });
             input.addEventListener('blur', function () {
-                setTimeout(function () { menu.hidden = true; }, 120);
+                setTimeout(function () { setOpen(false); }, 120);
             });
             input.addEventListener('keydown', function (event) {
+                if (event.key === 'ArrowDown' && menu.hidden) {
+                    event.preventDefault();
+                    open();
+                    return;
+                }
                 if (menu.hidden || !matches.length) { return; }
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                     event.preventDefault();
                     var step = event.key === 'ArrowDown' ? 1 : -1;
                     activeIndex = (activeIndex + step + matches.length) % matches.length;
                     renderMenu();
+                    scrollToActive();
                 } else if (event.key === 'Enter') {
                     event.preventDefault();
                     choose(matches[activeIndex]);
-                } else if (event.key === 'Escape') {
-                    menu.hidden = true;
+                } else if (event.key === 'Escape' || event.key === 'Tab') {
+                    setOpen(false);
                 }
             });
         });

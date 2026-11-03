@@ -83,8 +83,12 @@
                         <label for="id_skill">Kỹ năng</label>
                         <select name="skill" id="id_skill" form="job-filter">
                             <option value="">Tất cả kỹ năng</option>
-                            {% for skill in skills %}
-                                <option value="{{ skill.pk }}" {% if selected_skill == skill.pk|stringformat:"s" %}selected{% endif %}>{{ skill.name }}</option>
+                            {% for group_label, group_skills in skill_groups %}
+                                <optgroup label="{{ group_label }}">
+                                    {% for skill_id, skill_name in group_skills %}
+                                        <option value="{{ skill_id }}" {% if selected_skill == skill_id|stringformat:"s" %}selected{% endif %}>{{ skill_name }}</option>
+                                    {% endfor %}
+                                </optgroup>
                             {% endfor %}
                         </select>
                     </div>

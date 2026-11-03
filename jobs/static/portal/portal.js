@@ -42,14 +42,14 @@
         });
     }
 
-    // Biến select multiple thành các chip bấm chọn; select gốc vẫn giữ giá trị gửi lên.
+    // Biến select multiple thành các chip bấm chọn (gom theo optgroup nếu có); select gốc vẫn giữ giá trị gửi lên.
     function setupChipSelects() {
         document.querySelectorAll('.portal-field[data-widget="selectmultiple"] select[multiple]').forEach(function (select) {
             var chips = document.createElement('div');
             chips.className = 'portal-chips';
             chips.setAttribute('role', 'group');
 
-            Array.prototype.forEach.call(select.options, function (option) {
+            function makeChip(option, container) {
                 var chip = document.createElement('button');
                 chip.type = 'button';
                 chip.className = 'portal-chip' + (option.selected ? ' is-selected' : '');
@@ -59,23 +59,59 @@
                     option.selected = !option.selected;
                     chip.classList.toggle('is-selected', option.selected);
                     chip.setAttribute('aria-pressed', option.selected ? 'true' : 'false');
+                    updateCount();
                 });
-                chips.appendChild(chip);
+                container.appendChild(chip);
+            }
+
+            Array.prototype.forEach.call(select.children, function (child) {
+                if (child.tagName === 'OPTGROUP') {
+                    var group = document.createElement('div');
+                    group.className = 'portal-chip-group';
+                    var label = document.createElement('div');
+                    label.className = 'portal-chip-group-label';
+                    label.textContent = child.label;
+                    group.appendChild(label);
+                    var items = document.createElement('div');
+                    items.className = 'portal-chip-group-items';
+                    Array.prototype.forEach.call(child.children, function (option) {
+                        makeChip(option, items);
+                    });
+                    group.appendChild(items);
+                    chips.appendChild(group);
+                } else {
+                    makeChip(child, chips);
+                }
             });
+
+            var counter = document.createElement('div');
+            counter.className = 'portal-help';
+            function updateCount() {
+                var selected = Array.prototype.filter.call(select.options, function (option) {
+                    return option.selected;
+                }).length;
+                counter.textContent = selected ? 'Đã chọn ' + selected + ' kỹ năng' : 'Bấm để chọn, bấm lần nữa để bỏ chọn.';
+            }
+            updateCount();
 
             if (select.options.length > 12) {
                 var search = document.createElement('input');
                 search.type = 'search';
                 search.className = 'portal-input portal-chips-search';
-                search.placeholder = 'Tìm nhanh...';
+                search.placeholder = 'Tìm nhanh kỹ năng...';
                 search.addEventListener('input', function () {
                     var keyword = search.value.trim().toLowerCase();
                     chips.querySelectorAll('.portal-chip').forEach(function (chip) {
                         chip.hidden = keyword && chip.textContent.toLowerCase().indexOf(keyword) === -1;
                     });
+                    chips.querySelectorAll('.portal-chip-group').forEach(function (group) {
+                        group.hidden = !group.querySelector('.portal-chip:not([hidden])');
+                    });
                 });
                 select.parentNode.insertBefore(search, select);
+                chips.classList.add('is-scrollable');
             }
+            select.parentNode.insertBefore(counter, select.nextSibling);
 
             select.hidden = true;
             select.parentNode.insertBefore(chips, select.nextSibling);

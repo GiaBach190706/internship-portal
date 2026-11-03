@@ -1,8 +1,57 @@
+import re
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .models import Company, Job
+from .models import Company, Job, Skill, grouped_skill_choices
+
+
+class SkillInputMixin(forms.Form):
+    """Hiển thị kỹ năng theo nhóm và cho phép nhập thêm kỹ năng chưa có trong danh sách."""
+
+    MAX_NEW_SKILLS = 10
+    MAX_SKILL_LENGTH = 50
+
+    new_skills = forms.CharField(
+        label='Kỹ năng khác',
+        required=False,
+        max_length=500,
+        help_text='Không thấy kỹ năng của bạn? Nhập thêm, phân cách bằng dấu phẩy. VD: Kế toán thuế, Photoshop',
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['skills'].choices = grouped_skill_choices()
+
+    def clean_new_skills(self):
+        names = []
+        seen = set()
+        for raw_name in re.split(r'[,;\n]', self.cleaned_data.get('new_skills', '')):
+            name = ' '.join(raw_name.split())
+            if not name or name.casefold() in seen:
+                continue
+            if len(name) > self.MAX_SKILL_LENGTH:
+                raise ValidationError(
+                    f'Mỗi kỹ năng tối đa {self.MAX_SKILL_LENGTH} ký tự.',
+                )
+            seen.add(name.casefold())
+            names.append(name)
+
+        if len(names) > self.MAX_NEW_SKILLS:
+            raise ValidationError(
+                f'Chỉ thêm tối đa {self.MAX_NEW_SKILLS} kỹ năng mỗi lần.',
+            )
+        return names
+
+    def new_skill_objects(self):
+        skills = []
+        for name in self.cleaned_data.get('new_skills', []):
+            skill = Skill.objects.filter(name__iexact=name).first()
+            if skill is None:
+                skill = Skill.objects.create(name=name)
+            skills.append(skill)
+        return skills
 
 
 class CompanyForm(forms.ModelForm):
@@ -41,7 +90,7 @@ class CompanyForm(forms.ModelForm):
         return logo
 
 
-class JobForm(forms.ModelForm):
+class JobForm(SkillInputMixin, forms.ModelForm):
     class Meta:
         model = Job
         fields = (
@@ -81,3 +130,7 @@ class JobForm(forms.ModelForm):
         if salary_min and salary_max and salary_min > salary_max:
             self.add_error('salary_max', 'Mức lương tối đa phải lớn hơn hoặc bằng mức tối thiểu.')
         return cleaned_data
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        self.instance.skills.add(*self.new_skill_objects())

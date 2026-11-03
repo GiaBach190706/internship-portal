@@ -11,7 +11,7 @@ from accounts.decorators import role_required
 from accounts.models import StudentProfile, User
 
 from .forms import CompanyForm, JobForm
-from .models import Category, Company, Job, Skill
+from .models import Category, Company, Job, grouped_skill_choices
 
 SALARY_FILTERS = (
     ('3', 'Từ 3 triệu'),
@@ -119,7 +119,7 @@ def job_list(request):
             'jobs': page_obj.object_list,
             'page_obj': page_obj,
             'categories': Category.objects.all(),
-            'skills': Skill.objects.all(),
+            'skill_groups': grouped_skill_choices(),
             'job_types': Job.JobType.choices,
             'work_modes': Job.WorkMode.choices,
             'salary_filters': SALARY_FILTERS,

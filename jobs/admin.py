@@ -12,7 +12,9 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
-    list_display = ('name',)
+    list_display = ('name', 'group')
+    list_editable = ('group',)
+    list_filter = ('group',)
     search_fields = ('name',)
 
 

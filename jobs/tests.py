@@ -2,6 +2,7 @@ import tempfile
 from datetime import timedelta
 from io import BytesIO, StringIO
 
+from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -500,6 +501,83 @@ class SalaryRangeTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn('salary_max', form.errors)
+
+
+class SkillCatalogTests(TestCase):
+    def test_catalog_covers_many_fields_and_is_grouped(self):
+        from .models import grouped_skill_choices
+
+        groups = dict(grouped_skill_choices())
+        self.assertGreaterEqual(len(groups), 10)
+        self.assertIn(
+            'Kế toán thuế',
+            [name for _, name in groups['Kế toán - Tài chính']],
+        )
+        self.assertEqual(Skill.objects.get(name='Python').group, Skill.Group.IT)
+        self.assertTrue(Category.objects.filter(slug='y-te-duoc').exists())
+
+    def test_new_skills_are_created_once_and_reuse_existing_names(self):
+        from .forms import SkillInputMixin
+
+        class SkillForm(SkillInputMixin):
+            skills = forms.ModelMultipleChoiceField(
+                queryset=Skill.objects.all(),
+                required=False,
+            )
+
+        form = SkillForm(data={'new_skills': 'Kế toán thuế, kế toán THUẾ, Bartender ,  ;Bartender'})
+        self.assertTrue(form.is_valid(), form.errors)
+        skills = form.new_skill_objects()
+
+        self.assertEqual(
+            [skill.name for skill in skills],
+            ['Kế toán thuế', 'Bartender'],
+        )
+        self.assertEqual(Skill.objects.filter(name__iexact='kế toán thuế').count(), 1)
+        self.assertEqual(Skill.objects.get(name='Bartender').group, Skill.Group.OTHER)
+
+    def test_new_skills_limits(self):
+        from .forms import SkillInputMixin
+
+        class SkillForm(SkillInputMixin):
+            skills = forms.ModelMultipleChoiceField(
+                queryset=Skill.objects.all(),
+                required=False,
+            )
+
+        too_many = ', '.join(f'Skill {index}' for index in range(11))
+        self.assertFalse(SkillForm(data={'new_skills': too_many}).is_valid())
+        self.assertFalse(SkillForm(data={'new_skills': 'x' * 51}).is_valid())
+
+    def test_employer_can_add_custom_skill_to_job(self):
+        employer = User.objects.create_user(
+            username='skill_employer',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        Company.objects.create(employer=employer, name='Skill Company')
+        self.client.force_login(employer)
+
+        response = self.client.post(reverse('jobs:job_create'), {
+            'title': 'Nurse intern',
+            'category': Category.objects.get(slug='y-te-duoc').pk,
+            'job_type': Job.JobType.INTERNSHIP,
+            'work_mode': Job.WorkMode.ONSITE,
+            'skills': [Skill.objects.get(name='Điều dưỡng').pk],
+            'new_skills': 'Sơ cứu',
+            'description': 'Description',
+            'requirements': 'Requirements',
+            'location': 'Ha Noi',
+            'deadline': (timezone.localdate() + timedelta(days=5)).isoformat(),
+            'is_active': 'on',
+        })
+
+        self.assertRedirects(response, reverse('jobs:employer_dashboard'))
+        job = Job.objects.get(title='Nurse intern')
+        self.assertEqual(
+            sorted(job.skills.values_list('name', flat=True)),
+            ['Sơ cứu', 'Điều dưỡng'],
+        )
 
 
 def make_image(image_format='PNG', name='logo.png'):

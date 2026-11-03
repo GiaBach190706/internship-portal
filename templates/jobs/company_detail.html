@@ -10,6 +10,9 @@
             <div class="flex-grow-1" style="min-width:0">
                 <h1 class="h3 mb-2">{{ company.name }}</h1>
                 <div class="d-flex flex-wrap gap-2">
+                    {% for industry in company.industries.all %}
+                        <a href="{% url 'jobs:job_list' %}?category={{ industry.slug|urlencode }}" class="portal-tag portal-tag-primary">{% include "jobs/category_icon.html" with category=industry %}{{ industry.name }}</a>
+                    {% endfor %}
                     {% if company.location %}<span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ company.location }}</span>{% endif %}
                     {% if company.get_company_size_display %}<span class="portal-tag"><i class="bi bi-people"></i>{{ company.get_company_size_display }} nhân viên</span>{% endif %}
                     <span class="portal-tag portal-tag-primary"><i class="bi bi-briefcase"></i>{{ page_obj.paginator.count }} vị trí đang tuyển</span>

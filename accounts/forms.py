@@ -5,28 +5,15 @@ from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
 
 from accounts.models import StudentProfile, User
-from jobs.forms import SkillInputMixin
-from jobs.models import Category, Company
+from jobs.forms import (
+    MAX_SELECTED_CATEGORIES,
+    SkillInputMixin,
+    category_choice_field,
+    validate_category_count,
+)
+from jobs.models import Company
 
-MAX_INTERESTED_CATEGORIES = 3
-
-
-def interested_categories_field(required):
-    return forms.ModelMultipleChoiceField(
-        label='Lĩnh vực muốn làm việc',
-        queryset=Category.objects.all(),
-        required=required,
-        widget=forms.CheckboxSelectMultiple,
-        help_text=f'Chọn tối đa {MAX_INTERESTED_CATEGORIES} lĩnh vực để nhận gợi ý việc làm phù hợp.',
-    )
-
-
-def validate_interested_categories(categories):
-    if len(categories) > MAX_INTERESTED_CATEGORIES:
-        raise ValidationError(
-            f'Chỉ chọn tối đa {MAX_INTERESTED_CATEGORIES} lĩnh vực.',
-        )
-    return categories
+INTERESTS_HELP = f'Chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực để nhận gợi ý việc làm phù hợp.'
 
 
 class RegistrationForm(UserCreationForm):
@@ -45,17 +32,22 @@ class RegistrationForm(UserCreationForm):
         max_length=255,
         required=False,
     )
-    interested_categories = interested_categories_field(required=False)
+    interested_categories = category_choice_field('Lĩnh vực muốn làm việc', INTERESTS_HELP)
     company_name = forms.CharField(label='Tên công ty', max_length=255, required=False)
+    company_industries = category_choice_field(
+        'Lĩnh vực hoạt động',
+        f'Chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực chính của công ty.',
+    )
 
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ('username', 'email', 'role')
 
     def clean_interested_categories(self):
-        return validate_interested_categories(
-            self.cleaned_data['interested_categories'],
-        )
+        return validate_category_count(self.cleaned_data['interested_categories'])
+
+    def clean_company_industries(self):
+        return validate_category_count(self.cleaned_data['company_industries'])
 
     def clean(self):
         cleaned_data = super().clean()
@@ -73,8 +65,17 @@ class RegistrationForm(UserCreationForm):
                     'interested_categories',
                     'Vui lòng chọn ít nhất 1 lĩnh vực.',
                 )
-        elif role == User.Role.EMPLOYER and not cleaned_data.get('company_name'):
-            self.add_error('company_name', 'Vui lòng nhập tên công ty.')
+        elif role == User.Role.EMPLOYER:
+            if not cleaned_data.get('company_name'):
+                self.add_error('company_name', 'Vui lòng nhập tên công ty.')
+            if (
+                'company_industries' in cleaned_data
+                and not cleaned_data['company_industries']
+            ):
+                self.add_error(
+                    'company_industries',
+                    'Vui lòng chọn ít nhất 1 lĩnh vực hoạt động.',
+                )
 
         return cleaned_data
 
@@ -96,10 +97,11 @@ class RegistrationForm(UserCreationForm):
                     self.cleaned_data['interested_categories'],
                 )
             else:
-                Company.objects.create(
+                company = Company.objects.create(
                     employer=user,
                     name=self.cleaned_data['company_name'],
                 )
+                company.industries.set(self.cleaned_data['company_industries'])
             self.save_m2m()
 
         return user
@@ -127,16 +129,14 @@ class StudentProfileForm(SkillInputMixin, forms.ModelForm):
             'resume': forms.FileInput(),
         }
 
-    interested_categories = interested_categories_field(required=False)
+    interested_categories = category_choice_field('Lĩnh vực muốn làm việc', INTERESTS_HELP)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['resume'].required = False
 
     def clean_interested_categories(self):
-        return validate_interested_categories(
-            self.cleaned_data['interested_categories'],
-        )
+        return validate_category_count(self.cleaned_data['interested_categories'])
 
     def _save_m2m(self):
         super()._save_m2m()

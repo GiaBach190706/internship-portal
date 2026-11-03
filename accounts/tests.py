@@ -74,7 +74,7 @@ class RegistrationTests(TestCase):
         self.assertContains(response, 'name="interested_categories"')
         self.assertNotContains(response, 'name="skills"')
 
-    def test_employer_registration_creates_company(self):
+    def test_employer_registration_requires_company_industry(self):
         response = self.client.post(
             reverse('accounts:register'),
             {
@@ -87,11 +87,30 @@ class RegistrationTests(TestCase):
             },
         )
 
+        self.assertContains(response, 'Vui lòng chọn ít nhất 1 lĩnh vực hoạt động.')
+        self.assertFalse(User.objects.filter(username='employer1').exists())
+
+    def test_employer_registration_creates_company(self):
+        industry = Category.objects.get(slug='tai-chinh-ngan-hang')
+        response = self.client.post(
+            reverse('accounts:register'),
+            {
+                'username': 'employer1',
+                'email': 'employer@example.com',
+                'role': User.Role.EMPLOYER,
+                'company_name': 'Cong ty A',
+                'company_industries': [industry.pk],
+                'password1': 'Safe-password-2026',
+                'password2': 'Safe-password-2026',
+            },
+        )
+
         self.assertRedirects(response, reverse('accounts:login'))
         user = User.objects.get(username='employer1')
         self.assertEqual(user.role, User.Role.EMPLOYER)
         self.assertEqual(user.company.name, 'Cong ty A')
         self.assertEqual(user.company.location, '')
+        self.assertQuerySetEqual(user.company.industries.all(), [industry])
 
     def test_registration_cannot_create_admin_role(self):
         response = self.client.post(

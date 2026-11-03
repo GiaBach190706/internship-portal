@@ -21,7 +21,8 @@ class SkillAdmin(admin.ModelAdmin):
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
     list_display = ('name', 'employer', 'location', 'company_size')
-    list_filter = ('company_size',)
+    list_filter = ('company_size', 'industries')
+    filter_horizontal = ('industries',)
     search_fields = ('name', 'location', 'address', 'employer__username')
 
 

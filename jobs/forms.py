@@ -4,7 +4,27 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .models import Company, Job, Skill, grouped_skill_choices
+from .models import Category, Company, Job, Skill, grouped_skill_choices
+
+MAX_SELECTED_CATEGORIES = 3
+
+
+def category_choice_field(label, help_text, required=False):
+    return forms.ModelMultipleChoiceField(
+        label=label,
+        queryset=Category.objects.all(),
+        required=required,
+        widget=forms.CheckboxSelectMultiple,
+        help_text=help_text,
+    )
+
+
+def validate_category_count(categories):
+    if len(categories) > MAX_SELECTED_CATEGORIES:
+        raise ValidationError(
+            f'Chỉ chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực.',
+        )
+    return categories
 
 
 class SkillInputMixin(forms.Form):
@@ -63,6 +83,7 @@ class CompanyForm(forms.ModelForm):
         fields = (
             'name',
             'logo',
+            'industries',
             'description',
             'website',
             'location',
@@ -75,6 +96,14 @@ class CompanyForm(forms.ModelForm):
         help_texts = {
             'logo': 'Ảnh PNG, JPG hoặc WEBP, tối đa 2 MB. Nên dùng ảnh vuông.',
         }
+
+    industries = category_choice_field(
+        'Lĩnh vực hoạt động',
+        f'Chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực chính của công ty.',
+    )
+
+    def clean_industries(self):
+        return validate_category_count(self.cleaned_data['industries'])
 
     def clean_logo(self):
         logo = self.cleaned_data.get('logo')

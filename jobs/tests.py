@@ -804,12 +804,17 @@ class CompanyProfileAndVisibilityTests(TestCase):
                 'location': 'Ha Noi',
                 'address': '123 Example Street',
                 'company_size': Company.Size.FROM_50_TO_200,
+                'industries': [Category.objects.get(slug='san-xuat-ky-thuat').pk],
             },
         )
 
         self.assertRedirects(response, reverse('company_edit'))
         self.company.refresh_from_db()
         self.assertEqual(self.company.name, 'Updated Company')
+        self.assertQuerySetEqual(
+            self.company.industries.all(),
+            [Category.objects.get(slug='san-xuat-ky-thuat')],
+        )
         self.assertEqual(self.company.address, '123 Example Street')
         self.assertEqual(
             self.company.company_size,

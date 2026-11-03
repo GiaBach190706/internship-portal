@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_create %}Thêm tin tuyển dụng{% else %}Sửa tin tuyển dụng{% endif %}{% endblock %}
+
+{% block content %}
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <nav class="portal-breadcrumb" aria-label="Điều hướng">
+                <a href="{% url 'jobs:employer_dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách tin</a>
+            </nav>
+            <h1 class="h3 mb-1">{% if is_create %}Thêm tin tuyển dụng{% else %}Sửa tin tuyển dụng{% endif %}</h1>
+            <p class="portal-muted mb-4">
+                {% if is_create %}Điền thông tin chi tiết để thu hút những ứng viên phù hợp nhất.{% else %}Cập nhật nội dung cho tin “{{ job.title }}”.{% endif %}
+            </p>
+
+            <form method="post" class="portal-card portal-content-block" novalidate>
+                {% csrf_token %}
+                {% if form.errors %}
+                    <div class="portal-form-alert" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% empty %}Vui lòng kiểm tra lại các trường được đánh dấu bên dưới.{% endfor %}</div>
+                    </div>
+                {% endif %}
+
+                <fieldset class="portal-form-section">
+                    <legend>Thông tin chung</legend>
+                    {% include "accounts/form_field.html" with field=form.title %}
+                    <div class="row gx-3">
+                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.category %}</div>
+                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.job_type %}</div>
+                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.work_mode %}</div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>Đãi ngộ &amp; địa điểm</legend>
+                    <div class="row gx-3">
+                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.allowance %}</div>
+                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.location %}</div>
+                        <div class="col-md-4">{% include "accounts/form_field.html" with field=form.deadline %}</div>
+                    </div>
+                    <p class="portal-help mt-n2">Để trống phụ cấp nếu mức lương là thỏa thuận.</p>
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>Nội dung tin</legend>
+                    {% include "accounts/form_field.html" with field=form.description %}
+                    {% include "accounts/form_field.html" with field=form.requirements %}
+                    {% include "accounts/form_field.html" with field=form.skills %}
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>Hiển thị</legend>
+                    {% include "accounts/form_field.html" with field=form.is_active %}
+                    <p class="portal-help mt-n2">Bỏ chọn để lưu tin ở trạng thái ẩn, sinh viên sẽ chưa nhìn thấy.</p>
+                </fieldset>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'jobs:employer_dashboard' %}" class="btn btn-soft">Hủy</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-check2 me-1"></i>{% if is_create %}Thêm tin{% else %}Lưu thay đổi{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

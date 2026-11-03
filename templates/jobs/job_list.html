@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}Danh sách việc làm{% endblock %}
+
+{% block page %}
+<form method="get" id="job-filter"></form>
+
+<section class="portal-hero">
+    <div class="container">
+        <p class="portal-hero-sub mb-2"><i class="bi bi-hand-thumbs-up me-1"></i>Xin chào, {{ user.username }}!</p>
+        <h1 class="mb-4">Tìm công việc thực tập phù hợp với bạn</h1>
+
+        <div class="portal-search mb-4">
+            <label class="portal-search-field" for="id_q">
+                <i class="bi bi-search"></i>
+                <input type="search" name="q" id="id_q" value="{{ search_query }}" form="job-filter"
+                       placeholder="Vị trí, kỹ năng, tên công ty..." aria-label="Từ khóa">
+            </label>
+            <label class="portal-search-field" for="id_location">
+                <i class="bi bi-geo-alt"></i>
+                <input type="search" name="location" id="id_location" value="{{ selected_location }}" form="job-filter"
+                       placeholder="Địa điểm (VD: Hà Nội)" aria-label="Địa điểm">
+            </label>
+            <button type="submit" class="btn btn-primary" form="job-filter">
+                <i class="bi bi-search me-1"></i>Tìm kiếm
+            </button>
+        </div>
+
+        {% if categories %}
+            <div class="portal-hero-chips" aria-label="Ngành nghề phổ biến">
+                <a class="portal-hero-chip{% if not selected_category %} active{% endif %}" href="{% url 'jobs:job_list' %}">Tất cả</a>
+                {% for category in categories %}
+                    <a class="portal-hero-chip{% if selected_category == category.slug %} active{% endif %}"
+                       href="{% url 'jobs:job_list' %}?category={{ category.slug|urlencode }}">{{ category.name }}</a>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<div class="container portal-overlap pb-4">
+    <div class="row g-4">
+        <aside class="col-lg-3">
+            <button class="btn btn-soft w-100 d-lg-none mb-3" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#job-filters" aria-expanded="false" aria-controls="job-filters">
+                <i class="bi bi-funnel me-1"></i>Bộ lọc nâng cao
+            </button>
+            <div class="collapse d-lg-block" id="job-filters">
+                <div class="portal-card portal-filter-card">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-funnel text-primary me-1"></i>Bộ lọc</h2>
+
+                    <div class="portal-field">
+                        <label for="id_category">Ngành nghề</label>
+                        <select name="category" id="id_category" form="job-filter">
+                            <option value="">Tất cả ngành nghề</option>
+                            {% for category in categories %}
+                                <option value="{{ category.slug }}" {% if selected_category == category.slug %}selected{% endif %}>{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="portal-field">
+                        <label for="id_job_type">Loại công việc</label>
+                        <select name="job_type" id="id_job_type" form="job-filter">
+                            <option value="">Tất cả loại công việc</option>
+                            {% for value, label in job_types %}
+                                <option value="{{ value }}" {% if selected_job_type == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="portal-field">
+                        <label for="id_work_mode">Hình thức làm việc</label>
+                        <select name="work_mode" id="id_work_mode" form="job-filter">
+                            <option value="">Tất cả hình thức</option>
+                            {% for value, label in work_modes %}
+                                <option value="{{ value }}" {% if selected_work_mode == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="portal-field">
+                        <label for="id_skill">Kỹ năng</label>
+                        <select name="skill" id="id_skill" form="job-filter">
+                            <option value="">Tất cả kỹ năng</option>
+                            {% for skill in skills %}
+                                <option value="{{ skill.pk }}" {% if selected_skill == skill.pk|stringformat:"s" %}selected{% endif %}>{{ skill.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-2">
+                        <button type="submit" class="btn btn-primary" form="job-filter">Lọc tin</button>
+                        <a href="{% url 'jobs:job_list' %}" class="btn btn-soft">Xóa bộ lọc</a>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="col-lg-9">
+            <div class="portal-card p-3 px-md-4 mb-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h5 portal-section-title mb-0">Danh sách việc làm</h2>
+                    <span class="portal-muted small">
+                        Tìm thấy <strong class="text-primary">{{ page_obj.paginator.count }}</strong> việc làm phù hợp
+                    </span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <label for="id_sort" class="small fw-semibold text-nowrap mb-0">Sắp xếp</label>
+                    <select name="sort" id="id_sort" form="job-filter" class="portal-input py-2" onchange="this.form.submit()">
+                        <option value="newest" {% if selected_sort == "newest" %}selected{% endif %}>Mới nhất</option>
+                        <option value="deadline" {% if selected_sort == "deadline" %}selected{% endif %}>Hạn nộp gần nhất</option>
+                    </select>
+                </div>
+            </div>
+
+            {% if page_obj.object_list %}
+                <div class="row row-cols-1 row-cols-md-2 g-3">
+                    {% for job in jobs %}
+                        <div class="col">
+                            <article class="portal-card portal-job-card">
+                                <div class="d-flex gap-3">
+                                    <a href="{% url 'company_detail' job.company_id %}" class="portal-logo" aria-hidden="true" tabindex="-1">{{ job.company.name|slice:":1"|upper }}</a>
+                                    <div class="flex-grow-1" style="min-width:0">
+                                        <div class="mb-1" data-job-badges data-created="{{ job.created_at|date:'Y-m-d' }}" data-deadline="{{ job.deadline|date:'Y-m-d' }}" hidden></div>
+                                        <h3 class="portal-job-title portal-clamp-2">
+                                            <a href="{% url 'jobs:job_detail' job.pk %}" title="{{ job.title }}">{{ job.title }}</a>
+                                        </h3>
+                                        <a href="{% url 'company_detail' job.company_id %}" class="portal-job-company portal-clamp-1 d-block mt-1">{{ job.company.name }}</a>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2 mt-3">
+                                    {% if job.allowance %}
+                                        <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>{{ job.allowance|floatformat:"0g" }} ₫</span>
+                                    {% else %}
+                                        <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>Thỏa thuận</span>
+                                    {% endif %}
+                                    <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
+                                    <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
+                                    <span class="portal-tag">{{ job.get_work_mode_display }}</span>
+                                </div>
+
+                                {% with job_skills=job.skills.all %}
+                                    {% if job_skills %}
+                                        <div class="d-flex flex-wrap gap-1 mt-2">
+                                            {% for skill in job_skills|slice:":4" %}
+                                                <span class="badge rounded-pill text-bg-light border fw-medium">{{ skill.name }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                {% endwith %}
+
+                                <div class="d-flex align-items-center justify-content-between mt-auto pt-3">
+                                    <span class="small portal-muted">
+                                        <i class="bi bi-calendar-event me-1"></i>Hạn nộp: {{ job.deadline|date:"d/m/Y" }}
+                                        {% if job.category %}<span class="d-none d-sm-inline"> · {{ job.category.name }}</span>{% endif %}
+                                    </span>
+                                    <a href="{% url 'jobs:job_detail' job.pk %}" class="btn btn-sm btn-outline-primary">Xem chi tiết</a>
+                                </div>
+                            </article>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="portal-card portal-empty">
+                    <div class="portal-empty-icon"><i class="bi bi-search"></i></div>
+                    <h3 class="h5">Không tìm thấy tin tuyển dụng phù hợp.</h3>
+                    <p class="portal-muted">Hãy thử từ khóa khác hoặc bỏ bớt một vài bộ lọc.</p>
+                    <a href="{% url 'jobs:job_list' %}" class="btn btn-primary">Xem tất cả việc làm</a>
+                </div>
+            {% endif %}
+
+            {% if page_obj.paginator.num_pages > 1 %}
+                <nav class="portal-pagination mt-4" aria-label="Phân trang tin tuyển dụng">
+                    {% if page_obj.has_previous %}
+                        <a class="page-link-btn" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i>Trang trước</a>
+                    {% endif %}
+                    <span class="page-current">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                    {% if page_obj.has_next %}
+                        <a class="page-link-btn" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Trang sau<i class="bi bi-chevron-right"></i></a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

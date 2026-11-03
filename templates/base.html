@@ -1,0 +1,181 @@
+{% load static %}<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Trang chủ{% endblock %} · Internship Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{% static 'portal/portal.css' %}" rel="stylesheet">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    {% with url_name=request.resolver_match.url_name %}
+    <nav class="navbar navbar-expand-lg portal-navbar sticky-top py-2">
+        <div class="container">
+            <a class="navbar-brand portal-brand" href="{% url 'accounts:home' %}">
+                <span class="portal-brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
+                <span>
+                    <span class="portal-brand-name">Internship Portal</span>
+                    <span class="portal-brand-tagline">Kết nối sinh viên với doanh nghiệp</span>
+                </span>
+            </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#portal-nav" aria-controls="portal-nav" aria-expanded="false" aria-label="Mở menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="portal-nav">
+                <ul class="navbar-nav mx-lg-auto gap-lg-1 mt-3 mt-lg-0">
+                    {% if user.is_authenticated and user.role == "student" %}
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'job_list' or url_name == 'job_detail' %} active{% endif %}" href="{% url 'jobs:job_list' %}"><i class="bi bi-search me-1"></i>Việc làm</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'my_applications' %} active{% endif %}" href="{% url 'applications:my_applications' %}"><i class="bi bi-send me-1"></i>Đơn ứng tuyển</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'student_profile' %} active{% endif %}" href="{% url 'accounts:student_profile' %}"><i class="bi bi-person-badge me-1"></i>Hồ sơ của tôi</a>
+                        </li>
+                    {% elif user.is_authenticated and user.role == "employer" %}
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'employer_dashboard' or url_name == 'employer_job_applications' or url_name == 'employer_application_detail' %} active{% endif %}" href="{% url 'jobs:employer_dashboard' %}"><i class="bi bi-kanban me-1"></i>Quản lý tin</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'job_create' %} active{% endif %}" href="{% url 'jobs:job_create' %}"><i class="bi bi-plus-circle me-1"></i>Đăng tin mới</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'company_edit' %} active{% endif %}" href="{% url 'company_edit' %}"><i class="bi bi-building me-1"></i>Hồ sơ công ty</a>
+                        </li>
+                    {% elif user.is_authenticated %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2 me-1"></i>Trang quản trị</a>
+                        </li>
+                    {% endif %}
+                </ul>
+
+                <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2 py-3 py-lg-0">
+                    {% if user.is_authenticated %}
+                        <div class="dropdown">
+                            <button class="portal-user-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <span class="portal-avatar">{{ user.username|slice:":1"|upper }}</span>
+                                <span class="text-start lh-sm">
+                                    <span class="d-block fw-semibold small">{{ user.username }}</span>
+                                    <span class="d-block portal-muted" style="font-size:.72rem">{{ user.get_role_display }}</span>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                {% if user.role == "student" %}
+                                    <li><a class="dropdown-item" href="{% url 'accounts:student_profile' %}"><i class="bi bi-person"></i>Hồ sơ của tôi</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'applications:my_applications' %}"><i class="bi bi-send"></i>Đơn ứng tuyển</a></li>
+                                {% elif user.role == "employer" %}
+                                    <li><a class="dropdown-item" href="{% url 'company_edit' %}"><i class="bi bi-building"></i>Hồ sơ công ty</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'jobs:employer_dashboard' %}"><i class="bi bi-kanban"></i>Quản lý tin</a></li>
+                                {% endif %}
+                                {% if user.is_staff %}
+                                    <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2"></i>Trang quản trị</a></li>
+                                {% endif %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form method="post" action="{% url 'accounts:logout' %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right text-danger"></i>Đăng xuất</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    {% else %}
+                        <a class="btn btn-outline-primary" href="{% url 'accounts:register' %}">Đăng ký</a>
+                        <a class="btn btn-primary" href="{% url 'accounts:login' %}">Đăng nhập</a>
+                        <a class="btn btn-soft" href="{% url 'accounts:register' %}?role=employer"><i class="bi bi-briefcase me-1"></i>Dành cho nhà tuyển dụng</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+    {% endwith %}
+
+    {% if messages %}
+        <div class="portal-toasts" aria-live="polite">
+            {% for message in messages %}
+                <div class="portal-toast portal-toast-{{ message.level_tag|default:'info' }}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">
+                    <span class="portal-toast-icon">
+                        {% if message.level_tag == "success" %}<i class="bi bi-check-circle-fill"></i>
+                        {% elif message.level_tag == "error" %}<i class="bi bi-x-circle-fill"></i>
+                        {% elif message.level_tag == "warning" %}<i class="bi bi-exclamation-triangle-fill"></i>
+                        {% else %}<i class="bi bi-info-circle-fill"></i>{% endif %}
+                    </span>
+                    <div class="portal-toast-body">{{ message }}</div>
+                    <button type="button" class="btn-close btn-sm" data-toast-close aria-label="Đóng"></button>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <main class="portal-main">
+        {% block page %}
+            <div class="container py-4 py-lg-5">
+                {% block content %}{% endblock %}
+            </div>
+        {% endblock %}
+    </main>
+
+    <footer class="portal-footer">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <a class="portal-brand mb-3" href="{% url 'accounts:home' %}">
+                        <span class="portal-brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
+                        <span class="portal-brand-name">Internship Portal</span>
+                    </a>
+                    <p class="mb-0" style="max-width:420px">
+                        Nền tảng giúp sinh viên tìm cơ hội thực tập phù hợp và giúp doanh nghiệp tuyển chọn những ứng viên trẻ tiềm năng.
+                    </p>
+                </div>
+                <div class="col-6 col-lg-3 offset-lg-1">
+                    <h6>Dành cho sinh viên</h6>
+                    <ul>
+                        {% if user.is_authenticated and user.role == "student" %}
+                            <li><a href="{% url 'jobs:job_list' %}">Tìm việc làm</a></li>
+                            <li><a href="{% url 'applications:my_applications' %}">Đơn ứng tuyển của tôi</a></li>
+                            <li><a href="{% url 'accounts:student_profile' %}">Cập nhật hồ sơ &amp; CV</a></li>
+                        {% elif not user.is_authenticated %}
+                            <li><a href="{% url 'accounts:register' %}">Tạo tài khoản sinh viên</a></li>
+                            <li><a href="{% url 'accounts:login' %}">Tìm việc làm</a></li>
+                        {% else %}
+                            <li>Tìm việc thực tập</li>
+                            <li>Quản lý hồ sơ &amp; CV</li>
+                        {% endif %}
+                    </ul>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <h6>Dành cho nhà tuyển dụng</h6>
+                    <ul>
+                        {% if user.is_authenticated and user.role == "employer" %}
+                            <li><a href="{% url 'jobs:job_create' %}">Đăng tin tuyển dụng</a></li>
+                            <li><a href="{% url 'jobs:employer_dashboard' %}">Quản lý tin &amp; đơn</a></li>
+                            <li><a href="{% url 'company_edit' %}">Hồ sơ công ty</a></li>
+                        {% elif not user.is_authenticated %}
+                            <li><a href="{% url 'accounts:register' %}?role=employer">Đăng ký nhà tuyển dụng</a></li>
+                            <li><a href="{% url 'accounts:login' %}">Đăng tin tuyển dụng</a></li>
+                        {% else %}
+                            <li>Đăng tin tuyển dụng</li>
+                            <li>Quản lý ứng viên</li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+            <div class="portal-footer-bottom d-flex flex-column flex-md-row justify-content-between gap-2">
+                <span>© {% now "Y" %} Internship Portal. Đồ án quản lý tuyển dụng thực tập.</span>
+                <span>Thiết kế cho sinh viên và doanh nghiệp Việt Nam.</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'portal/portal.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

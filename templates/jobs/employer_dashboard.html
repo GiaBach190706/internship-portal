@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Quản lý tin tuyển dụng{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+        <div>
+            <p class="portal-muted mb-1">Xin chào, {{ user.username }}!</p>
+            <h1 class="h3 mb-0">Quản lý tin tuyển dụng</h1>
+        </div>
+        <a href="{% url 'jobs:job_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Thêm tin tuyển dụng</a>
+    </div>
+
+    {% if jobs %}
+        <div class="portal-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table portal-table">
+                    <thead>
+                        <tr>
+                            <th>Tiêu đề</th>
+                            <th>Địa điểm</th>
+                            <th>Hạn nộp</th>
+                            <th>Trạng thái</th>
+                            <th>Số đơn ứng tuyển</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for job in jobs %}
+                            <tr>
+                                <td class="fw-semibold" style="min-width:220px">{{ job.title }}</td>
+                                <td class="text-nowrap">{{ job.location }}</td>
+                                <td class="text-nowrap">{{ job.deadline|date:"d/m/Y" }}</td>
+                                <td>
+                                    {% if job.deadline < today %}
+                                        <span class="portal-status portal-status-expired">Hết hạn</span>
+                                    {% elif job.is_active %}
+                                        <span class="portal-status portal-status-active">Đang hiển thị</span>
+                                    {% else %}
+                                        <span class="portal-status portal-status-hidden">Đã ẩn</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ job.application_count }}</td>
+                                <td>
+                                    <div class="portal-actions justify-content-end">
+                                        <a href="{% url 'jobs:employer_job_applications' job.pk %}" class="portal-icon-btn is-primary"><i class="bi bi-people"></i>Xem đơn</a>
+                                        <a href="{% url 'jobs:job_update' job.pk %}" class="portal-icon-btn"><i class="bi bi-pencil"></i>Sửa</a>
+                                        <form method="post" action="{% url 'jobs:toggle_job_visibility' job.pk %}">
+                                            {% csrf_token %}
+                                            {% if job.is_active %}
+                                                <button type="submit" class="portal-icon-btn"><i class="bi bi-eye-slash"></i>Ẩn</button>
+                                            {% else %}
+                                                <button type="submit" class="portal-icon-btn"><i class="bi bi-eye"></i>Hiện lại</button>
+                                            {% endif %}
+                                        </form>
+                                        <a href="{% url 'jobs:job_delete' job.pk %}" class="portal-icon-btn is-danger"><i class="bi bi-trash"></i>Xóa</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="portal-card portal-empty">
+            <div class="portal-empty-icon"><i class="bi bi-megaphone"></i></div>
+            <h2 class="h5">Bạn chưa có tin tuyển dụng nào.</h2>
+            <p class="portal-muted">Đăng tin đầu tiên để bắt đầu nhận hồ sơ từ sinh viên.</p>
+            <a href="{% url 'jobs:job_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Thêm tin tuyển dụng</a>
+        </div>
+    {% endif %}
+{% endblock %}

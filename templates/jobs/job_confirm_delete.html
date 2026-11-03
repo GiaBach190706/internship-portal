@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Xóa tin tuyển dụng{% endblock %}
+
+{% block content %}
+    <div class="portal-card portal-error-page">
+        <div class="portal-empty-icon" style="background:#fef2f2;color:#dc2626"><i class="bi bi-trash3"></i></div>
+        <h1 class="h4">Xác nhận xóa tin tuyển dụng</h1>
+        <p class="portal-muted">Bạn có chắc muốn xóa tin “<strong class="text-body">{{ job.title }}</strong>” không?</p>
+        <div class="portal-callout portal-callout-danger text-start mb-4">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div>Thao tác này không thể hoàn tác. Toàn bộ đơn ứng tuyển của tin này cũng sẽ bị xóa. Nếu chỉ muốn tạm dừng nhận hồ sơ, hãy dùng chức năng <strong>Ẩn</strong>.</div>
+        </div>
+        <form method="post" class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+            {% csrf_token %}
+            <a href="{% url 'jobs:employer_dashboard' %}" class="btn btn-soft">Hủy</a>
+            <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1"></i>Xác nhận xóa</button>
+        </form>
+    </div>
+{% endblock %}

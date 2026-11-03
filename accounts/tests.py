@@ -15,20 +15,27 @@ from jobs.models import Category, Company, Skill
 User = get_user_model()
 
 
+def student_registration_data(**overrides):
+    data = {
+        'username': 'student1',
+        'email': 'student@example.com',
+        'role': User.Role.STUDENT,
+        'full_name': 'Nguyen Van A',
+        'school': 'Dai hoc A',
+        'field_of_study': 'Cong nghe thong tin',
+        'interested_categories': [Category.objects.get(slug='marketing').pk],
+        'password1': 'Safe-password-2026',
+        'password2': 'Safe-password-2026',
+    }
+    data.update(overrides)
+    return data
+
+
 class RegistrationTests(TestCase):
     def test_student_registration_creates_profile(self):
         response = self.client.post(
             reverse('accounts:register'),
-            {
-                'username': 'student1',
-                'email': 'student@example.com',
-                'role': User.Role.STUDENT,
-                'full_name': 'Nguyen Van A',
-                'school': 'Dai hoc A',
-                'field_of_study': 'Cong nghe thong tin',
-                'password1': 'Safe-password-2026',
-                'password2': 'Safe-password-2026',
-            },
+            student_registration_data(),
         )
 
         self.assertRedirects(response, reverse('accounts:login'))
@@ -36,27 +43,36 @@ class RegistrationTests(TestCase):
         self.assertEqual(user.role, User.Role.STUDENT)
         self.assertEqual(user.student_profile.full_name, 'Nguyen Van A')
         self.assertEqual(user.student_profile.field_of_study, 'Cong nghe thong tin')
-
-    def test_student_registration_can_select_skills(self):
-        skill = Skill.objects.get(name='Django')
-        response = self.client.post(
-            reverse('accounts:register'),
-            {
-                'username': 'skilled_student',
-                'email': 'skilled@example.com',
-                'role': User.Role.STUDENT,
-                'full_name': 'Nguyen Van B',
-                'school': 'Dai hoc B',
-                'field_of_study': 'Cong nghe thong tin',
-                'skills': [skill.pk],
-                'password1': 'Safe-password-2026',
-                'password2': 'Safe-password-2026',
-            },
+        self.assertQuerySetEqual(
+            user.student_profile.interested_categories.all(),
+            [Category.objects.get(slug='marketing')],
         )
 
-        self.assertRedirects(response, reverse('accounts:login'))
-        profile = User.objects.get(username='skilled_student').student_profile
-        self.assertQuerySetEqual(profile.skills.all(), [skill])
+    def test_student_registration_requires_one_to_three_fields_of_interest(self):
+        slugs = ['marketing', 'ke-toan', 'thiet-ke', 'kinh-doanh']
+        cases = (
+            ([], 'Vui lòng chọn ít nhất 1 lĩnh vực.'),
+            (slugs, 'Chỉ chọn tối đa 3 lĩnh vực.'),
+        )
+        for selected, message in cases:
+            with self.subTest(count=len(selected)):
+                response = self.client.post(
+                    reverse('accounts:register'),
+                    student_registration_data(
+                        interested_categories=[
+                            Category.objects.get(slug=slug).pk for slug in selected
+                        ],
+                    ),
+                )
+                self.assertContains(response, message)
+                self.assertFalse(User.objects.filter(username='student1').exists())
+
+    def test_registration_page_asks_for_fields_of_interest_not_skills(self):
+        response = self.client.get(reverse('accounts:register'))
+
+        self.assertContains(response, 'Lĩnh vực muốn làm việc')
+        self.assertContains(response, 'name="interested_categories"')
+        self.assertNotContains(response, 'name="skills"')
 
     def test_employer_registration_creates_company(self):
         response = self.client.post(
@@ -214,9 +230,9 @@ class RoleAccessTests(TestCase):
         self.assertRedirects(response, reverse('accounts:login'))
         self.assertNotIn('_auth_user_id', self.client.session)
 
-    def test_student_can_update_profile_skills_and_interested_category(self):
+    def test_student_can_update_profile_skills_and_interested_categories(self):
         skill = Skill.objects.get(name='Python')
-        category = Category.objects.get(slug='cong-nghe-thong-tin')
+        categories = list(Category.objects.filter(slug__in=['cong-nghe-thong-tin', 'marketing']))
         self.client.force_login(self.student)
 
         response = self.client.post(
@@ -226,17 +242,39 @@ class RoleAccessTests(TestCase):
                 'school': 'Dai hoc A',
                 'field_of_study': 'Cong nghe thong tin',
                 'skills': [skill.pk],
-                'interested_category': category.pk,
+                'new_skills': 'Sơ cứu',
+                'interested_categories': [category.pk for category in categories],
             },
         )
 
         self.assertRedirects(response, reverse('accounts:student_profile'))
-        self.student.student_profile.refresh_from_db()
-        self.assertQuerySetEqual(self.student.student_profile.skills.all(), [skill])
+        profile = self.student.student_profile
         self.assertEqual(
-            self.student.student_profile.interested_category,
-            category,
+            sorted(profile.skills.values_list('name', flat=True)),
+            ['Python', 'Sơ cứu'],
         )
+        self.assertEqual(
+            set(profile.interested_categories.all()),
+            set(categories),
+        )
+
+    def test_profile_rejects_more_than_three_fields_of_interest(self):
+        self.client.force_login(self.student)
+
+        response = self.client.post(
+            reverse('accounts:student_profile'),
+            {
+                'full_name': 'Sinh vien',
+                'school': 'Dai hoc A',
+                'field_of_study': 'Cong nghe thong tin',
+                'interested_categories': list(
+                    Category.objects.values_list('pk', flat=True)[:4],
+                ),
+            },
+        )
+
+        self.assertContains(response, 'Chỉ chọn tối đa 3 lĩnh vực.')
+        self.assertFalse(self.student.student_profile.interested_categories.exists())
 
     def test_student_profile_accepts_pdf_upload(self):
         self.client.force_login(self.student)

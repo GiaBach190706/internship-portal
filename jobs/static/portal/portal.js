@@ -42,79 +42,227 @@
         });
     }
 
-    // Biến select multiple thành các chip bấm chọn (gom theo optgroup nếu có); select gốc vẫn giữ giá trị gửi lên.
-    function setupChipSelects() {
-        document.querySelectorAll('.portal-field[data-widget="selectmultiple"] select[multiple]').forEach(function (select) {
-            var chips = document.createElement('div');
-            chips.className = 'portal-chips';
-            chips.setAttribute('role', 'group');
+    // Bỏ dấu tiếng Việt để gõ "ke toan" vẫn tìm ra "Kế toán".
+    function normalize(text) {
+        return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
+    }
 
-            function makeChip(option, container) {
-                var chip = document.createElement('button');
-                chip.type = 'button';
-                chip.className = 'portal-chip' + (option.selected ? ' is-selected' : '');
-                chip.textContent = option.text;
-                chip.setAttribute('aria-pressed', option.selected ? 'true' : 'false');
-                chip.addEventListener('click', function () {
-                    option.selected = !option.selected;
-                    chip.classList.toggle('is-selected', option.selected);
-                    chip.setAttribute('aria-pressed', option.selected ? 'true' : 'false');
-                    updateCount();
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) { node.className = className; }
+        if (text !== undefined) { node.textContent = text; }
+        return node;
+    }
+
+    // Ô chọn kỹ năng dạng "gõ để tìm": chỉ hiện kỹ năng đã chọn, gợi ý khi gõ và cho thêm
+    // kỹ năng mới (ghi vào ô new_skills). Select gốc vẫn giữ giá trị gửi lên máy chủ.
+    function setupSkillPickers() {
+        document.querySelectorAll('.portal-field[data-widget="selectmultiple"] select[multiple]').forEach(function (select) {
+            var newInput = select.form ? select.form.querySelector('input[name="new_skills"]') : null;
+            var newField = newInput ? newInput.closest('.portal-field') : null;
+            var options = Array.prototype.map.call(select.options, function (option) {
+                var parent = option.parentNode;
+                return {
+                    option: option,
+                    name: option.text,
+                    key: normalize(option.text),
+                    group: parent.tagName === 'OPTGROUP' ? parent.label : ''
+                };
+            });
+            var newNames = [];
+            if (newInput) {
+                newInput.value.split(/[,;\n]/).forEach(function (raw) {
+                    var name = raw.replace(/\s+/g, ' ').trim();
+                    if (name) { newNames.push(name); }
                 });
-                container.appendChild(chip);
             }
 
-            Array.prototype.forEach.call(select.children, function (child) {
-                if (child.tagName === 'OPTGROUP') {
-                    var group = document.createElement('div');
-                    group.className = 'portal-chip-group';
-                    var label = document.createElement('div');
-                    label.className = 'portal-chip-group-label';
-                    label.textContent = child.label;
-                    group.appendChild(label);
-                    var items = document.createElement('div');
-                    items.className = 'portal-chip-group-items';
-                    Array.prototype.forEach.call(child.children, function (option) {
-                        makeChip(option, items);
+            var wrap = el('div', 'portal-tags-wrap');
+            var box = el('div', 'portal-tags');
+            var input = el('input', 'portal-tags-input');
+            input.type = 'text';
+            input.setAttribute('autocomplete', 'off');
+            input.setAttribute('aria-label', 'Tìm hoặc thêm kỹ năng');
+            input.placeholder = 'Gõ để tìm kỹ năng, VD: Excel, giao tiếp...';
+            var menu = el('div', 'portal-tags-menu');
+            menu.setAttribute('role', 'listbox');
+            menu.hidden = true;
+            var hint = el('div', 'portal-help');
+            box.appendChild(input);
+            wrap.appendChild(box);
+            wrap.appendChild(menu);
+
+            var items = [];
+            var activeIndex = 0;
+
+            function isTaken(key) {
+                return options.some(function (item) { return item.option.selected && item.key === key; }) ||
+                    newNames.some(function (name) { return normalize(name) === key; });
+            }
+
+            function syncNew() {
+                if (newInput) { newInput.value = newNames.join(', '); }
+            }
+
+            function makeTag(label, isNew, onRemove) {
+                var tag = el('span', 'portal-tag-item' + (isNew ? ' is-new' : ''));
+                tag.appendChild(el('span', '', label));
+                var remove = el('button', 'portal-tag-remove');
+                remove.type = 'button';
+                remove.setAttribute('aria-label', 'Bỏ ' + label);
+                remove.innerHTML = '<i class="bi bi-x"></i>';
+                remove.addEventListener('click', function () {
+                    onRemove();
+                    render();
+                    input.focus();
+                });
+                tag.appendChild(remove);
+                box.insertBefore(tag, input);
+            }
+
+            function render() {
+                box.querySelectorAll('.portal-tag-item').forEach(function (tag) { tag.remove(); });
+                var count = 0;
+                options.forEach(function (item) {
+                    if (item.option.selected) {
+                        count += 1;
+                        makeTag(item.name, false, function () { item.option.selected = false; });
+                    }
+                });
+                newNames.forEach(function (name, index) {
+                    count += 1;
+                    makeTag(name, true, function () {
+                        newNames.splice(index, 1);
+                        syncNew();
                     });
-                    group.appendChild(items);
-                    chips.appendChild(group);
+                });
+                hint.textContent = count
+                    ? 'Đã chọn ' + count + ' kỹ năng.'
+                    : 'Chưa chọn kỹ năng nào. Gõ để tìm hoặc chọn nhanh từ gợi ý.';
+                if (!menu.hidden) { renderMenu(); }
+            }
+
+            function renderMenu() {
+                var keyword = normalize(input.value);
+                items = [];
+                options.forEach(function (item) {
+                    if (item.option.selected || items.length >= 8) { return; }
+                    if (!keyword || item.key.indexOf(keyword) !== -1) { items.push(item); }
+                });
+                var typed = input.value.replace(/\s+/g, ' ').trim();
+                var exists = options.some(function (item) { return item.key === keyword; });
+                if (newInput && typed && typed.length <= 50 && !exists && !isTaken(keyword)) {
+                    items.push({ create: typed });
+                }
+
+                menu.innerHTML = '';
+                if (!keyword) {
+                    menu.appendChild(el('div', 'portal-tags-menu-title', 'Gợi ý phổ biến'));
+                }
+                if (!items.length) {
+                    menu.appendChild(el('div', 'portal-tags-empty', 'Không tìm thấy kỹ năng phù hợp.'));
+                }
+                activeIndex = Math.min(activeIndex, Math.max(items.length - 1, 0));
+                items.forEach(function (item, index) {
+                    var row = el('button', 'portal-tags-option' + (index === activeIndex ? ' is-active' : ''));
+                    row.type = 'button';
+                    row.setAttribute('role', 'option');
+                    if (item.create) {
+                        row.appendChild(el('span', '', '+ Thêm "' + item.create + '"'));
+                        row.appendChild(el('small', '', 'Kỹ năng mới'));
+                    } else {
+                        row.appendChild(el('span', '', item.name));
+                        row.appendChild(el('small', '', item.group));
+                    }
+                    row.addEventListener('mousedown', function (event) {
+                        event.preventDefault();
+                        choose(item);
+                    });
+                    menu.appendChild(row);
+                });
+            }
+
+            function choose(item) {
+                if (!item) { return; }
+                if (item.create) {
+                    newNames.push(item.create);
+                    syncNew();
                 } else {
-                    makeChip(child, chips);
+                    item.option.selected = true;
+                }
+                input.value = '';
+                activeIndex = 0;
+                render();
+                renderMenu();
+            }
+
+            input.addEventListener('focus', function () {
+                menu.hidden = false;
+                renderMenu();
+            });
+            input.addEventListener('blur', function () {
+                setTimeout(function () { menu.hidden = true; }, 120);
+            });
+            input.addEventListener('input', function () {
+                activeIndex = 0;
+                menu.hidden = false;
+                renderMenu();
+            });
+            input.addEventListener('keydown', function (event) {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    var step = event.key === 'ArrowDown' ? 1 : -1;
+                    activeIndex = (activeIndex + step + items.length) % Math.max(items.length, 1);
+                    renderMenu();
+                } else if (event.key === 'Enter' || event.key === ',') {
+                    event.preventDefault();
+                    if (input.value.trim()) { choose(items[activeIndex]); }
+                } else if (event.key === 'Escape') {
+                    menu.hidden = true;
+                } else if (event.key === 'Backspace' && !input.value) {
+                    if (newNames.length) {
+                        newNames.pop();
+                        syncNew();
+                    } else {
+                        var selected = options.filter(function (item) { return item.option.selected; });
+                        if (selected.length) { selected[selected.length - 1].option.selected = false; }
+                    }
+                    render();
                 }
             });
-
-            var counter = document.createElement('div');
-            counter.className = 'portal-help';
-            function updateCount() {
-                var selected = Array.prototype.filter.call(select.options, function (option) {
-                    return option.selected;
-                }).length;
-                counter.textContent = selected ? 'Đã chọn ' + selected + ' kỹ năng' : 'Bấm để chọn, bấm lần nữa để bỏ chọn.';
-            }
-            updateCount();
-
-            if (select.options.length > 12) {
-                var search = document.createElement('input');
-                search.type = 'search';
-                search.className = 'portal-input portal-chips-search';
-                search.placeholder = 'Tìm nhanh kỹ năng...';
-                search.addEventListener('input', function () {
-                    var keyword = search.value.trim().toLowerCase();
-                    chips.querySelectorAll('.portal-chip').forEach(function (chip) {
-                        chip.hidden = keyword && chip.textContent.toLowerCase().indexOf(keyword) === -1;
-                    });
-                    chips.querySelectorAll('.portal-chip-group').forEach(function (group) {
-                        group.hidden = !group.querySelector('.portal-chip:not([hidden])');
-                    });
-                });
-                select.parentNode.insertBefore(search, select);
-                chips.classList.add('is-scrollable');
-            }
-            select.parentNode.insertBefore(counter, select.nextSibling);
+            box.addEventListener('click', function (event) {
+                if (event.target === box) { input.focus(); }
+            });
 
             select.hidden = true;
-            select.parentNode.insertBefore(chips, select.nextSibling);
+            select.parentNode.insertBefore(wrap, select.nextSibling);
+            wrap.parentNode.insertBefore(hint, wrap.nextSibling);
+            if (newField && !newField.querySelector('.portal-error')) {
+                newField.hidden = true;
+            }
+            render();
+        });
+    }
+
+    // Giới hạn số lựa chọn (VD: tối đa 3 lĩnh vực) và hiển thị số đã chọn.
+    function setupCheckLimits() {
+        document.querySelectorAll('[data-max-checked]').forEach(function (group) {
+            var max = parseInt(group.getAttribute('data-max-checked'), 10);
+            var boxes = group.querySelectorAll('input[type="checkbox"]');
+            var field = group.closest('.portal-field');
+            var counter = field ? field.querySelector('[data-category-count]') : null;
+
+            function update() {
+                var checked = Array.prototype.filter.call(boxes, function (box) { return box.checked; }).length;
+                boxes.forEach(function (box) {
+                    box.disabled = !box.checked && checked >= max;
+                    box.closest('label').classList.toggle('is-disabled', box.disabled);
+                });
+                if (counter) { counter.textContent = '(' + checked + '/' + max + ')'; }
+            }
+
+            boxes.forEach(function (box) { box.addEventListener('change', update); });
+            update();
         });
     }
 
@@ -153,7 +301,8 @@
     document.addEventListener('DOMContentLoaded', function () {
         setupToasts();
         setupPasswordToggles();
-        setupChipSelects();
+        setupSkillPickers();
+        setupCheckLimits();
         setupJobBadges();
     });
 })();

@@ -107,24 +107,7 @@
             <div class="col">
                 <a href="{% url 'jobs:job_list' %}?category={{ category.slug|urlencode }}" class="portal-card portal-category-card">
                     <span class="portal-category-icon">
-                        {% if category.slug == "cong-nghe-thong-tin" %}<i class="bi bi-laptop"></i>
-                        {% elif category.slug == "marketing" %}<i class="bi bi-megaphone"></i>
-                        {% elif category.slug == "ke-toan" %}<i class="bi bi-calculator"></i>
-                        {% elif category.slug == "thiet-ke" %}<i class="bi bi-palette"></i>
-                        {% elif category.slug == "kinh-doanh" %}<i class="bi bi-graph-up-arrow"></i>
-                        {% elif category.slug == "nhan-su-hanh-chinh" %}<i class="bi bi-people"></i>
-                        {% elif category.slug == "cham-soc-khach-hang" %}<i class="bi bi-headset"></i>
-                        {% elif category.slug == "tai-chinh-ngan-hang" %}<i class="bi bi-bank"></i>
-                        {% elif category.slug == "giao-duc-dao-tao" %}<i class="bi bi-mortarboard"></i>
-                        {% elif category.slug == "y-te-duoc" %}<i class="bi bi-heart-pulse"></i>
-                        {% elif category.slug == "xay-dung-kien-truc" %}<i class="bi bi-buildings"></i>
-                        {% elif category.slug == "du-lich-nha-hang-khach-san" %}<i class="bi bi-airplane"></i>
-                        {% elif category.slug == "logistics-xuat-nhap-khau" %}<i class="bi bi-truck"></i>
-                        {% elif category.slug == "luat-phap-ly" %}<i class="bi bi-briefcase"></i>
-                        {% elif category.slug == "truyen-thong-bao-chi" %}<i class="bi bi-newspaper"></i>
-                        {% elif category.slug == "san-xuat-ky-thuat" %}<i class="bi bi-gear"></i>
-                        {% elif category.slug == "ngon-ngu-bien-phien-dich" %}<i class="bi bi-translate"></i>
-                        {% else %}<i class="bi bi-grid"></i>{% endif %}
+                        {% include "jobs/category_icon.html" %}
                     </span>
                     <strong class="portal-clamp-1">{{ category.name }}</strong>
                     <span class="text-primary small fw-semibold">{{ category.open_job_count }} việc làm</span>

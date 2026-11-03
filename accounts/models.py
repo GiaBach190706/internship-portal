@@ -43,13 +43,11 @@ class StudentProfile(models.Model):
         related_name='student_profiles',
         verbose_name='kỹ năng',
     )
-    interested_category = models.ForeignKey(
+    interested_categories = models.ManyToManyField(
         'jobs.Category',
-        on_delete=models.SET_NULL,
-        null=True,
         blank=True,
-        related_name='interested_students',
-        verbose_name='ngành nghề quan tâm',
+        related_name='interested_profiles',
+        verbose_name='lĩnh vực muốn làm việc',
     )
     resume = models.FileField(
         'CV',

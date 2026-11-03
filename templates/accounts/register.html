@@ -92,8 +92,8 @@
                                         <div class="col-md-6">{% include "accounts/form_field.html" with field=form.school required=True %}</div>
                                         <div class="col-md-6">{% include "accounts/form_field.html" with field=form.field_of_study required=True %}</div>
                                     </div>
-                                    {% include "accounts/form_field.html" with field=form.skills %}
-                                    {% include "accounts/form_field.html" with field=form.new_skills %}
+                                    {% include "accounts/category_picker.html" with field=form.interested_categories required=True %}
+                                    <p class="portal-help mt-n2 mb-0"><i class="bi bi-lightbulb me-1"></i>Kỹ năng và CV có thể bổ sung sau trong trang Hồ sơ.</p>
                                 </fieldset>
 
                                 <fieldset class="portal-form-section" id="employer-fields">

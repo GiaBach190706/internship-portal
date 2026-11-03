@@ -6,10 +6,30 @@ from django.core.exceptions import ValidationError
 
 from accounts.models import StudentProfile, User
 from jobs.forms import SkillInputMixin
-from jobs.models import Category, Company, Skill
+from jobs.models import Category, Company
+
+MAX_INTERESTED_CATEGORIES = 3
 
 
-class RegistrationForm(SkillInputMixin, UserCreationForm):
+def interested_categories_field(required):
+    return forms.ModelMultipleChoiceField(
+        label='Lĩnh vực muốn làm việc',
+        queryset=Category.objects.all(),
+        required=required,
+        widget=forms.CheckboxSelectMultiple,
+        help_text=f'Chọn tối đa {MAX_INTERESTED_CATEGORIES} lĩnh vực để nhận gợi ý việc làm phù hợp.',
+    )
+
+
+def validate_interested_categories(categories):
+    if len(categories) > MAX_INTERESTED_CATEGORIES:
+        raise ValidationError(
+            f'Chỉ chọn tối đa {MAX_INTERESTED_CATEGORIES} lĩnh vực.',
+        )
+    return categories
+
+
+class RegistrationForm(UserCreationForm):
     email = forms.EmailField(label='Email')
     role = forms.ChoiceField(
         label='Vai trò',
@@ -25,16 +45,17 @@ class RegistrationForm(SkillInputMixin, UserCreationForm):
         max_length=255,
         required=False,
     )
-    skills = forms.ModelMultipleChoiceField(
-        label='Kỹ năng',
-        queryset=Skill.objects.all(),
-        required=False,
-    )
+    interested_categories = interested_categories_field(required=False)
     company_name = forms.CharField(label='Tên công ty', max_length=255, required=False)
 
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ('username', 'email', 'role')
+
+    def clean_interested_categories(self):
+        return validate_interested_categories(
+            self.cleaned_data['interested_categories'],
+        )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -44,6 +65,14 @@ class RegistrationForm(SkillInputMixin, UserCreationForm):
             for field in ('full_name', 'school', 'field_of_study'):
                 if not cleaned_data.get(field):
                     self.add_error(field, 'Trường này là bắt buộc với sinh viên.')
+            if (
+                'interested_categories' in cleaned_data
+                and not cleaned_data['interested_categories']
+            ):
+                self.add_error(
+                    'interested_categories',
+                    'Vui lòng chọn ít nhất 1 lĩnh vực.',
+                )
         elif role == User.Role.EMPLOYER and not cleaned_data.get('company_name'):
             self.add_error('company_name', 'Vui lòng nhập tên công ty.')
 
@@ -63,8 +92,8 @@ class RegistrationForm(SkillInputMixin, UserCreationForm):
                     school=self.cleaned_data['school'],
                     field_of_study=self.cleaned_data['field_of_study'],
                 )
-                profile.skills.set(
-                    [*self.cleaned_data['skills'], *self.new_skill_objects()],
+                profile.interested_categories.set(
+                    self.cleaned_data['interested_categories'],
                 )
             else:
                 Company.objects.create(
@@ -90,18 +119,24 @@ class StudentProfileForm(SkillInputMixin, forms.ModelForm):
             'full_name',
             'school',
             'field_of_study',
+            'interested_categories',
             'skills',
-            'interested_category',
             'resume',
         )
         widgets = {
             'resume': forms.FileInput(),
         }
 
+    interested_categories = interested_categories_field(required=False)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['interested_category'].queryset = Category.objects.all()
         self.fields['resume'].required = False
+
+    def clean_interested_categories(self):
+        return validate_interested_categories(
+            self.cleaned_data['interested_categories'],
+        )
 
     def _save_m2m(self):
         super()._save_m2m()

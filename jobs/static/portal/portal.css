@@ -512,75 +512,207 @@ select.portal-input {
     color: var(--portal-primary);
 }
 
-/* Chọn nhiều dạng chip (thay cho select multiple khi có JS) */
-.portal-chips {
+/* Ô chọn kỹ năng dạng gõ để tìm (thay cho select multiple khi có JS) */
+.portal-tags-wrap {
+    position: relative;
+}
+
+.portal-tags {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem;
-    padding: .6rem;
+    align-items: center;
+    gap: .4rem;
+    min-height: 48px;
+    padding: .4rem .5rem;
     border: 1px solid #cbd5e1;
     border-radius: var(--portal-radius-sm);
     background: #fff;
+    cursor: text;
+    transition: border-color .15s, box-shadow .15s;
 }
 
-.portal-chip {
-    border: 1px solid #cbd5e1;
-    background: #fff;
-    color: #334155;
+.portal-tags:focus-within {
+    border-color: var(--portal-primary);
+    box-shadow: 0 0 0 .2rem rgba(var(--portal-primary-rgb), .18);
+}
+
+.portal-field .portal-tags .portal-tags-input {
+    flex: 1 0 180px;
+    width: auto;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: .3rem .25rem !important;
+    background: transparent;
+}
+
+.portal-tag-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .25rem .25rem .25rem .7rem;
     border-radius: 999px;
-    padding: .35rem .85rem;
+    background: var(--portal-primary-soft);
+    color: var(--portal-primary-dark);
     font-size: .85rem;
-    font-weight: 500;
-    transition: all .15s;
+    font-weight: 600;
 }
 
-.portal-chip:hover {
-    border-color: var(--portal-primary);
-    color: var(--portal-primary);
+.portal-tag-item.is-new {
+    background: #ecfdf5;
+    color: #047857;
 }
 
-.portal-chip.is-selected {
-    background: var(--portal-primary);
-    border-color: var(--portal-primary);
-    color: #fff;
+.portal-tag-remove {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: inherit;
+    padding: 0;
 }
 
-.portal-chip.is-selected::before {
-    content: "\2713  ";
+.portal-tag-remove:hover {
+    background: rgba(15, 23, 42, .08);
 }
 
-.portal-chips-search {
-    margin-bottom: .5rem;
-}
-
-.portal-chips.is-scrollable {
-    max-height: 320px;
+.portal-tags-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 300px;
     overflow-y: auto;
+    padding: .35rem;
+    background: #fff;
+    border: 1px solid var(--portal-border);
+    border-radius: var(--portal-radius-sm);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .12);
 }
 
-.portal-chip-group {
-    width: 100%;
-}
-
-.portal-chip-group + .portal-chip-group {
-    border-top: 1px dashed var(--portal-border);
-    padding-top: .6rem;
-}
-
-.portal-chip-group-label {
-    font-size: .75rem;
+.portal-tags-menu-title {
+    padding: .35rem .6rem;
+    font-size: .72rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .04em;
     color: var(--portal-muted);
-    margin-bottom: .45rem;
 }
 
-.portal-chip-group-items {
+.portal-tags-option {
     display: flex;
-    flex-wrap: wrap;
-    gap: .45rem;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem .6rem;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    color: var(--portal-ink);
+    font-size: .92rem;
 }
+
+.portal-tags-option small {
+    color: var(--portal-muted);
+    font-size: .75rem;
+    text-align: right;
+}
+
+.portal-tags-option.is-active,
+.portal-tags-option:hover {
+    background: var(--portal-primary-soft);
+    color: var(--portal-primary-dark);
+}
+
+.portal-tags-empty {
+    padding: .6rem;
+    color: var(--portal-muted);
+    font-size: .88rem;
+}
+
+/* Chọn lĩnh vực dạng thẻ */
+.portal-category-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: .5rem;
+}
+
+.portal-category-option {
+    position: relative;
+    cursor: pointer;
+    margin: 0;
+}
+
+.portal-category-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.portal-category-pill {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    height: 100%;
+    padding: .55rem .75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--portal-radius-sm);
+    background: #fff;
+    font-size: .88rem;
+    font-weight: 500;
+    line-height: 1.3;
+    transition: all .15s;
+}
+
+.portal-category-pill i {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.portal-category-option:hover .portal-category-pill {
+    border-color: #93c5fd;
+}
+
+.portal-category-option input:checked + .portal-category-pill {
+    border-color: var(--portal-primary);
+    background: var(--portal-primary-soft);
+    color: var(--portal-primary-dark);
+    font-weight: 600;
+}
+
+.portal-category-option input:checked + .portal-category-pill i {
+    background: var(--portal-primary);
+    color: #fff;
+}
+
+.portal-category-option input:focus-visible + .portal-category-pill {
+    outline: 2px solid var(--portal-primary);
+    outline-offset: 2px;
+}
+
+.portal-category-option.is-disabled {
+    cursor: not-allowed;
+}
+
+.portal-category-option.is-disabled .portal-category-pill {
+    opacity: .45;
+}
+
+.portal-field.has-error .portal-category-pill {
+    border-color: #fca5a5;
+}
+
 
 /* ---------- Xác thực (đăng nhập / đăng ký) ---------- */
 .portal-auth {

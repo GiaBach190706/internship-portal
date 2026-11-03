@@ -1,0 +1,21 @@
+<div class="portal-field{% if field.errors %} has-error{% endif %}">
+    <span class="portal-label">
+        {{ field.label }}{% if required %} <span class="portal-required">*</span>{% endif %}
+        <span class="portal-category-count portal-muted fw-normal small" data-category-count></span>
+    </span>
+    <div class="portal-category-picker" data-max-checked="3" role="group" aria-label="{{ field.label }}">
+        {% for option in field %}
+            <label class="portal-category-option" for="{{ option.id_for_label }}">
+                {{ option.tag }}
+                <span class="portal-category-pill">
+                    {% include "jobs/category_icon.html" with category=option.data.value.instance %}
+                    <span>{{ option.choice_label }}</span>
+                </span>
+            </label>
+        {% endfor %}
+    </div>
+    {% if field.help_text %}<div class="portal-help">{{ field.help_text }}</div>{% endif %}
+    {% for error in field.errors %}
+        <div class="portal-error"><i class="bi bi-exclamation-circle-fill"></i><span>{{ error }}</span></div>
+    {% endfor %}
+</div>

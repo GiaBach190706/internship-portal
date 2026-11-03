@@ -30,7 +30,7 @@
                         <li class="{% if profile.school %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Trường</li>
                         <li class="{% if profile.field_of_study %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Ngành học</li>
                         <li class="{% if skill_list %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Kỹ năng</li>
-                        <li class="{% if profile.interested_category %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Ngành nghề quan tâm</li>
+                        <li class="{% if profile.interested_categories.exists %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Lĩnh vực muốn làm việc</li>
                         <li class="{% if profile.resume %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>CV (bắt buộc để ứng tuyển)</li>
                     </ul>
                     {% endwith %}
@@ -78,7 +78,7 @@
 
                 <fieldset class="portal-form-section">
                     <legend>Định hướng nghề nghiệp</legend>
-                    {% include "accounts/form_field.html" with field=form.interested_category %}
+                    {% include "accounts/category_picker.html" with field=form.interested_categories %}
                     {% include "accounts/form_field.html" with field=form.skills %}
                     {% include "accounts/form_field.html" with field=form.new_skills %}
                 </fieldset>

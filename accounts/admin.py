@@ -20,6 +20,6 @@ class CustomUserAdmin(UserAdmin):
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
     form = StudentProfileForm
-    list_display = ('full_name', 'user', 'school', 'field_of_study', 'interested_category')
-    list_filter = ('interested_category', 'school')
+    list_display = ('full_name', 'user', 'school', 'field_of_study')
+    list_filter = ('interested_categories', 'school')
     search_fields = ('full_name', 'school', 'field_of_study', 'user__username')

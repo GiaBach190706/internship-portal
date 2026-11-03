@@ -122,11 +122,10 @@ class Command(BaseCommand):
                     'full_name': f'Sinh viên Demo {number:03}',
                     'school': 'Đại học Demo',
                     'field_of_study': 'Công nghệ thông tin',
-                    'interested_category': (
-                        categories[index % len(categories)] if categories else None
-                    ),
                 },
             )
+            if categories:
+                profile.interested_categories.add(categories[index % len(categories)])
             if skills:
                 profile.skills.add(skills[index % len(skills)])
             students.append(student)

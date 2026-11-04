@@ -24,6 +24,7 @@
         <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
         <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
         <span class="portal-tag">{{ job.get_work_mode_display }}</span>
+        <span class="portal-tag"><i class="bi bi-award"></i>{% if job.experience == "none" %}Không cần kinh nghiệm{% else %}{{ job.get_experience_display }}{% endif %}</span>
     </div>
 
     {% with job_skills=job.skills.all %}

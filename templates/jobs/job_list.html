@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static portal_tags %}
 
 {% block title %}Danh sách việc làm{% endblock %}
 
@@ -8,7 +8,7 @@
 
 <section class="portal-hero">
     <div class="container">
-        <p class="portal-hero-sub mb-2"><i class="bi bi-hand-thumbs-up me-1"></i>{% if user.is_authenticated %}Xin chào, {{ user.username }}!{% else %}Hàng trăm cơ hội thực tập đang chờ bạn{% endif %}</p>
+        <p class="portal-hero-sub mb-2"><i class="bi bi-hand-thumbs-up me-1"></i>{% if user.is_authenticated %}Xin chào, {{ user.username }}!{% else %}Hàng nghìn cơ hội thực tập và việc làm đang chờ bạn{% endif %}</p>
         <h1 class="mb-4">Tìm công việc thực tập phù hợp với bạn</h1>
 
         <div class="portal-search mb-4">
@@ -107,6 +107,16 @@
                         </select>
                     </div>
 
+                    <div class="portal-field">
+                        <label for="id_experience">Kinh nghiệm</label>
+                        <select name="experience" id="id_experience" form="job-filter">
+                            <option value="">Tất cả kinh nghiệm</option>
+                            {% for value, label in experiences %}
+                                <option value="{{ value }}" {% if selected_experience == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
                     <div class="d-grid gap-2 mt-2">
                         <button type="submit" class="btn btn-primary" form="job-filter">Lọc tin</button>
                         <a href="{% url 'jobs:job_list' %}" class="btn btn-soft">Xóa bộ lọc</a>
@@ -120,7 +130,7 @@
                 <div>
                     <h2 class="h5 portal-section-title mb-0">Danh sách việc làm</h2>
                     <span class="portal-muted small">
-                        Tìm thấy <strong class="text-primary">{{ page_obj.paginator.count }}</strong> việc làm phù hợp
+                        Tìm thấy <strong class="text-primary">{{ page_obj.paginator.count|thousands }}</strong> việc làm phù hợp
                     </span>
                 </div>
                 <div class="d-flex align-items-center gap-2">

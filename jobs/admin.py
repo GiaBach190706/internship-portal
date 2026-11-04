@@ -40,8 +40,19 @@ class JobAdmin(admin.ModelAdmin):
         'is_active',
         'created_at',
     )
-    list_filter = ('category', 'job_type', 'work_mode', 'location', 'deadline', 'is_active')
+    list_filter = (
+        'category', 'job_type', 'work_mode', 'experience', 'is_active', 'source', 'classified_by', 'deadline',
+    )
     search_fields = ('title', 'company__name', 'location', 'category__name', 'skills__name')
+    readonly_fields = ('source', 'source_id', 'raw_data', 'classified_by', 'classification_confidence')
+    list_select_related = ('company', 'category')
+
+    def save_model(self, request, obj, form, change):
+        # Admin sửa tay lĩnh vực/kỹ năng thì đánh dấu để lần phân loại tự động sau không ghi đè.
+        if change and {'category', 'skills'} & set(form.changed_data):
+            obj.classified_by = Job.ClassifiedBy.ADMIN
+            obj.classification_confidence = 100
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(SavedJob)

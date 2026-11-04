@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static portal_tags %}
 
 {% block title %}Trang chủ{% endblock %}
 
@@ -83,13 +83,13 @@
                 <div class="portal-home-panel h-100">
                     <div class="row g-3">
                         <div class="col-sm-4">
-                            <div class="portal-home-stat"><strong>{{ new_today_count }}</strong><span>Việc làm mới 24h qua</span></div>
+                            <div class="portal-home-stat"><strong>{{ new_today_count|thousands }}</strong><span>Việc làm mới 24h qua</span></div>
                         </div>
                         <div class="col-sm-4">
-                            <div class="portal-home-stat"><strong>{{ open_count }}</strong><span>Việc làm đang tuyển</span></div>
+                            <div class="portal-home-stat"><strong>{{ open_count|thousands }}</strong><span>Việc làm đang tuyển</span></div>
                         </div>
                         <div class="col-sm-4">
-                            <div class="portal-home-stat"><strong>{{ hiring_company_count }}</strong><span>Công ty đang tuyển</span></div>
+                            <div class="portal-home-stat"><strong>{{ hiring_company_count|thousands }}</strong><span>Công ty đang tuyển</span></div>
                         </div>
                     </div>
                     <div class="mt-4">

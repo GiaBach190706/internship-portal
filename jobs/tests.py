@@ -62,6 +62,8 @@ class EmployerJobManagementTests(TestCase):
             'deadline': (timezone.localdate() + timedelta(days=10)).isoformat(),
             'category': self.category.pk,
             'job_type': Job.JobType.INTERNSHIP,
+            'experience': Job.Experience.NONE,
+            'education': Job.Education.NONE,
             'work_mode': Job.WorkMode.ONSITE,
             'skills': [],
             'is_active': 'on',
@@ -359,6 +361,8 @@ class StudentJobFilteringTests(TestCase):
             {
                 'category': self.it_category.slug,
                 'job_type': Job.JobType.INTERNSHIP,
+                'experience': Job.Experience.NONE,
+                'education': Job.Education.NONE,
                 'work_mode': Job.WorkMode.ONSITE,
                 'location': 'ha noi',
                 'skill': self.python_skill.pk,
@@ -490,6 +494,8 @@ class SalaryRangeTests(TestCase):
             'title': 'Salary job',
             'category': Category.objects.first().pk,
             'job_type': Job.JobType.INTERNSHIP,
+            'experience': Job.Experience.NONE,
+            'education': Job.Education.NONE,
             'work_mode': Job.WorkMode.ONSITE,
             'salary_min': 9_000_000,
             'salary_max': 5_000_000,
@@ -562,6 +568,8 @@ class SkillCatalogTests(TestCase):
             'title': 'Nurse intern',
             'category': Category.objects.get(slug='y-te-duoc').pk,
             'job_type': Job.JobType.INTERNSHIP,
+            'experience': Job.Experience.NONE,
+            'education': Job.Education.NONE,
             'work_mode': Job.WorkMode.ONSITE,
             'skills': [Skill.objects.get(name='Điều dưỡng').pk],
             'new_skills': 'Sơ cứu',
@@ -1258,6 +1266,8 @@ class JobMatchingTests(TestCase):
             'requirements': 'Yeu cau',
             'location': 'Hà Nội',
             'job_type': Job.JobType.INTERNSHIP,
+            'experience': Job.Experience.NONE,
+            'education': Job.Education.NONE,
             'work_mode': Job.WorkMode.HYBRID,
             'salary_min': 3_000_000,
             'salary_max': 4_000_000,
@@ -1312,7 +1322,7 @@ class JobMatchingTests(TestCase):
         self.assertIs(reason.ok, True)
         self.assertIn('Excel (nhắc trong mô tả)', reason.text)
 
-    def test_missing_preferences_are_skipped_not_penalised(self):
+    def test_missing_preferences_count_half_instead_of_full(self):
         self.profile.preferred_location = ''
         self.profile.preferred_job_type = ''
         self.profile.preferred_work_mode = ''
@@ -1320,7 +1330,17 @@ class JobMatchingTests(TestCase):
         self.profile.save()
         job = self.make_job(skills=[self.excel], location='Đà Nẵng')
 
-        self.assertEqual(self.score(job).percent, 100)
+        result = self.score(job)
+
+        # Kỹ năng 25 + lĩnh vực 20 + ngành 10 đạt đủ; nơi làm việc 15, loại việc 10, lương 15,
+        # chế độ 5 chưa điền nên chỉ tính một nửa: hồ sơ sơ sài không còn được 100%.
+        self.assertEqual(result.percent, round(55 + 45 / 2))
+        self.assertEqual(
+            [reason.text for reason in result.missing_reasons],
+            ['nơi làm việc mong muốn', 'loại công việc mong muốn', 'mức lương mong muốn',
+             'hình thức làm việc mong muốn'],
+        )
+        self.assertEqual(len(result.known_reasons), 3)
 
     def test_location_typed_differently_and_remote_jobs_match(self):
         def location_reason(job):
@@ -1439,3 +1459,322 @@ class SkillSuggestionByCategoryTests(TestCase):
         self.assertEqual(json.loads(onboarding['data-category-selected']), [str(it.pk)])
 
         self.assertEqual(JobForm().fields['skills'].widget.attrs['data-category-field'], 'category')
+
+
+VIETJOBS_HEADER = [
+    'job_title', 'location', 'country', 'qualifications', 'technical_skills', 'soft_skills',
+    'languages_required', 'experience_required', 'salary', 'contract_type', 'working_hours', 'benefits',
+    'description', 'requirements_text', 'category', 'salary_min', 'salary_max', 'salary_avg',
+]
+
+
+def vietjobs_row(**overrides):
+    row = {
+        'job_title': 'Thực Tập Sinh Marketing',
+        'location': 'cầu giấy, hồ chí minh',
+        'country': 'Việt Nam',
+        'qualifications': "['Cao đẳng trở lên', 'Đại học']",
+        'technical_skills': "['Thành thạo Canva', 'Biết dùng CapCut']",
+        'soft_skills': "['Giao tiếp tốt', 'Làm việc nhóm']",
+        'languages_required': 'tiếng anh',
+        'experience_required': 'Không yêu cầu',
+        'salary': '3.0 - 5.0 triệu',
+        'contract_type': 'Thực tập',
+        'working_hours': 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
+        'benefits': "['Phụ cấp ăn trưa', 'Được đào tạo']",
+        'description': 'Lên ý tưởng nội dung cho fanpage. Viết bài quảng cáo sản phẩm. Hỗ trợ chạy quảng cáo.',
+        'requirements_text': 'Sinh viên năm cuối.',
+        'category': 'marketing_truyền_thông_quảng_cáo_nội_dung',
+        'salary_min': '3',
+        'salary_max': '5',
+        'salary_avg': '4 triệu',
+    }
+    row.update(overrides)
+    return row
+
+
+class LocationResolutionTests(TestCase):
+    def test_districts_old_provinces_and_aliases_resolve_to_new_provinces(self):
+        from .locations import resolve_location, split_provinces
+
+        self.assertEqual(resolve_location('Bình Dương'), 'TP. Hồ Chí Minh')
+        self.assertEqual(resolve_location('cau giay'), 'Hà Nội')
+        self.assertEqual(resolve_location('tp vinh'), 'Nghệ An')
+        self.assertEqual(resolve_location('Thừa Thiên Huế'), 'Huế')
+        self.assertEqual(resolve_location('Nơi lạ'), 'Nơi lạ')
+        self.assertEqual(
+            split_provinces('hà đông, hồ chí minh, hà nội, quận 7, Lào'),
+            (['Hà Nội', 'TP. Hồ Chí Minh'], ['Lào']),
+        )
+
+    def test_job_with_several_provinces_matches_each_of_them_in_filter(self):
+        employer = User.objects.create_user('employer', password='x', role=User.Role.EMPLOYER)
+        company = Company.objects.create(employer=employer, name='Cong ty')
+        Job.objects.create(
+            company=company, title='Nhan vien kinh doanh', description='Mo ta', requirements='Yeu cau',
+            location='Hà Nội, TP. Hồ Chí Minh', deadline=timezone.localdate() + timedelta(days=5),
+        )
+
+        for typed in ('Hà Nội', 'hcm', 'Bình Dương'):
+            with self.subTest(typed=typed):
+                response = self.client.get(reverse('jobs:job_list'), {'location': typed})
+                self.assertContains(response, 'Nhan vien kinh doanh')
+
+
+class RuleClassifierTests(TestCase):
+    def setUp(self):
+        from .classification import RuleClassifier
+
+        self.classifier = RuleClassifier()
+
+    def classify(self, **fields):
+        from .classification import JobRecord
+
+        return self.classifier.classify(JobRecord(**{'title': 'Nhân viên', **fields}))
+
+    def test_experience_education_and_job_type(self):
+        self.assertEqual(self.classifier.experience('Không yêu cầu'), Job.Experience.NONE)
+        self.assertEqual(self.classifier.experience('6 tháng'), Job.Experience.UNDER_1)
+        self.assertEqual(self.classifier.experience('18 tháng'), Job.Experience.ONE)
+        self.assertEqual(self.classifier.experience('4 năm'), Job.Experience.THREE_FOUR)
+        self.assertEqual(
+            self.classifier.education(['Cao đẳng trở lên', 'Đại học']), Job.Education.COLLEGE,
+        )
+        self.assertEqual(self.classifier.education(['Sức khỏe tốt']), Job.Education.NONE)
+        self.assertEqual(self.classify(contract_type='Thời vụ').job_type, Job.JobType.COLLABORATOR)
+        self.assertEqual(
+            self.classify(title='Intern Kế Toán', contract_type='Toàn thời gian').job_type,
+            Job.JobType.INTERNSHIP,
+        )
+        self.assertEqual(self.classify(contract_type='Toàn thời gian').job_type, Job.JobType.FULL_TIME)
+
+    def test_categories_are_split_by_title_when_dataset_merges_them(self):
+        merged = 'tài_chính_kế_toán_ngân_hàng_bảo_hiểm'
+        self.assertEqual(self.classify(title='Kế Toán Tổng Hợp', source_category=merged).category_slug, 'ke-toan')
+        self.assertEqual(
+            self.classify(title='Chuyên viên tín dụng', source_category=merged).category_slug,
+            'tai-chinh-ngan-hang',
+        )
+        self.assertIsNone(self.classify(source_category='nhóm_nghề_khác').category_slug)
+
+    def test_skills_are_matched_by_whole_words_without_accent_collisions(self):
+        result = self.classify(skill_texts=['Thành thạo Excel, Word', 'Giao tiếp tốt', 'Kỹ năng bán vé'])
+
+        self.assertEqual(result.skills, ['Giao tiếp', 'Excel', 'Word'])
+        self.assertNotIn('Đọc bản vẽ kỹ thuật', result.skills)
+
+
+@override_settings(DEBUG=True)
+class ImportVietJobsCommandTests(TestCase):
+    def write_csv(self, rows):
+        import csv
+
+        directory = tempfile.mkdtemp()
+        path = f'{directory}/VietJobs.csv'
+        with open(path, 'w', encoding='utf-8', newline='') as file:
+            writer = csv.DictWriter(file, fieldnames=VIETJOBS_HEADER)
+            writer.writeheader()
+            writer.writerows(rows)
+        return path
+
+    def run_import(self, path, *args):
+        output = StringIO()
+        call_command(
+            'import_vietjobs', path, '--deadline-from', '2026-11-05', '--deadline-to', '2026-12-31',
+            *args, stdout=output,
+        )
+        return output.getvalue()
+
+    def test_imports_only_student_suitable_jobs_with_normalized_fields(self):
+        path = self.write_csv([
+            vietjobs_row(),
+            vietjobs_row(job_title='Trưởng Phòng Kinh Doanh', contract_type='Toàn thời gian',
+                         experience_required='5 năm'),
+            vietjobs_row(job_title='Nhân Viên Bán Hàng', contract_type='Toàn thời gian',
+                         experience_required='6 tháng', salary_min='0', salary_max='0',
+                         category='kinh_doanh_bán_hàng_chăm_sóc_khách_hàng'),
+            vietjobs_row(job_title='Software Engineer', country='Mỹ'),
+        ])
+
+        output = self.run_import(path)
+
+        self.assertIn('Tin phù hợp sinh viên đã nhập: 2', output)
+        job = Job.objects.get(title='Thực Tập Sinh Marketing')
+        self.assertEqual(job.source, 'vietjobs')
+        self.assertEqual(job.source_id, '1')
+        self.assertEqual(job.category.slug, 'marketing')
+        self.assertEqual(job.job_type, Job.JobType.INTERNSHIP)
+        self.assertEqual(job.experience, Job.Experience.NONE)
+        self.assertEqual(job.education, Job.Education.COLLEGE)
+        self.assertEqual(job.location, 'Hà Nội, TP. Hồ Chí Minh')
+        self.assertEqual((job.salary_min, job.salary_max), (3_000_000, 5_000_000))
+        self.assertEqual(job.benefits, '- Phụ cấp ăn trưa\n- Được đào tạo')
+        self.assertEqual(job.description.count('\n- '), 2)
+        self.assertEqual(
+            set(job.skills.values_list('name', flat=True)),
+            {'Canva', 'Dựng video', 'Giao tiếp', 'Làm việc nhóm', 'Tiếng Anh'},
+        )
+        self.assertTrue(timezone.datetime(2026, 11, 5).date() <= job.deadline <= timezone.datetime(2026, 12, 31).date())
+        self.assertEqual(job.raw_data['experience_required'], 'Không yêu cầu')
+
+        sales = Job.objects.get(title='Nhân Viên Bán Hàng')
+        self.assertEqual(sales.experience, Job.Experience.UNDER_1)
+        self.assertEqual(sales.salary_display, 'Thỏa thuận')
+
+        company = job.company
+        self.assertTrue(company.employer.username.startswith('vj_company_'))
+        self.assertFalse(company.employer.has_usable_password())
+        self.assertIn('mô phỏng', company.description)
+        self.assertEqual(list(company.industries.values_list('slug', flat=True)), ['marketing'])
+
+    def test_rerun_requires_replace_and_replace_reimports(self):
+        path = self.write_csv([vietjobs_row()])
+        self.run_import(path)
+
+        with self.assertRaisesMessage(CommandError, '--replace'):
+            self.run_import(path)
+
+        self.run_import(path, '--replace')
+        self.assertEqual(Job.objects.filter(source='vietjobs').count(), 1)
+        self.assertEqual(Company.objects.filter(employer__username__startswith='vj_company_').count(), 1)
+
+    def test_clear_demo_data_keeps_real_accounts(self):
+        call_command('seed_demo_data', employers=1, students=1, jobs=2, applications=1, stdout=StringIO())
+        self.run_import(self.write_csv([vietjobs_row()]))
+        real_employer = User.objects.create_user('real_employer', password='x', role=User.Role.EMPLOYER)
+        real_company = Company.objects.create(employer=real_employer, name='That')
+        Job.objects.create(
+            company=real_company, title='Tin that', description='x', requirements='x',
+            location='Hà Nội', deadline=timezone.localdate() + timedelta(days=3),
+        )
+        admin = User.objects.create_superuser('boss', password='x')
+
+        call_command('clear_demo_data', '--yes', stdout=StringIO())
+
+        self.assertFalse(User.objects.filter(username__startswith='demo_').exists())
+        self.assertTrue(Job.objects.filter(source='vietjobs').exists())
+
+        call_command('clear_demo_data', '--yes', '--vietjobs', stdout=StringIO())
+
+        self.assertFalse(Job.objects.filter(source='vietjobs').exists())
+        self.assertFalse(User.objects.filter(username__startswith='vj_company_').exists())
+        self.assertEqual(list(Job.objects.values_list('title', flat=True)), ['Tin that'])
+        self.assertTrue(User.objects.filter(pk=admin.pk).exists())
+
+
+class JobExtraFieldsTests(TestCase):
+    def setUp(self):
+        self.employer = User.objects.create_user('employer', password='Safe-password-2026', role=User.Role.EMPLOYER)
+        self.company = Company.objects.create(employer=self.employer, name='Cong ty')
+        self.category = Category.objects.get(slug='marketing')
+
+    def make_job(self, title, **fields):
+        return Job.objects.create(
+            company=self.company, title=title, description='Mo ta', requirements='Yeu cau',
+            location='Hà Nội', deadline=timezone.localdate() + timedelta(days=5), **fields,
+        )
+
+    def test_employer_saves_benefits_experience_education_and_hours(self):
+        self.client.force_login(self.employer)
+
+        response = self.client.post(reverse('jobs:job_create'), {
+            'title': 'Thuc tap Content',
+            'category': self.category.pk,
+            'job_type': Job.JobType.COLLABORATOR,
+            'work_mode': Job.WorkMode.ONSITE,
+            'experience': Job.Experience.UNDER_1,
+            'education': Job.Education.UNIVERSITY,
+            'description': 'Viet bai',
+            'requirements': 'Sinh vien',
+            'benefits': 'Phu cap an trua',
+            'location': 'Hà Nội, Đà Nẵng',
+            'working_hours': 'Thứ 2 - Thứ 6',
+            'deadline': (timezone.localdate() + timedelta(days=10)).isoformat(),
+            'skills': [],
+            'is_active': 'on',
+        })
+
+        self.assertRedirects(response, reverse('jobs:employer_dashboard'))
+        job = Job.objects.get(title='Thuc tap Content')
+        self.assertEqual(
+            (job.job_type, job.experience, job.education, job.benefits, job.working_hours),
+            ('collaborator', 'under_1', 'university', 'Phu cap an trua', 'Thứ 2 - Thứ 6'),
+        )
+        detail = self.client.get(reverse('jobs:job_detail', args=[job.pk]))
+        self.assertContains(detail, 'Quyền lợi')
+        self.assertContains(detail, 'Phu cap an trua')
+        self.assertContains(detail, 'Dưới 1 năm')
+        self.assertContains(detail, 'Thứ 2 - Thứ 6')
+        self.assertContains(detail, 'Cộng tác viên/Thời vụ')
+
+    def test_job_list_filters_by_experience(self):
+        self.make_job('Khong can kinh nghiem')
+        self.make_job('Can hai nam', experience=Job.Experience.TWO)
+
+        response = self.client.get(reverse('jobs:job_list'), {'experience': Job.Experience.NONE})
+
+        self.assertContains(response, 'Khong can kinh nghiem')
+        self.assertNotContains(response, 'Can hai nam')
+        self.assertContains(response, 'name="experience"')
+
+    def test_admin_edit_of_category_marks_job_as_classified_by_admin(self):
+        job = self.make_job('Tin nhap', source='vietjobs', source_id='9', classified_by='rule',
+                            classification_confidence=75, category=self.category)
+        admin = User.objects.create_superuser('boss', password='x')
+        self.client.force_login(admin)
+        url = reverse('admin:jobs_job_change', args=[job.pk])
+        form = self.client.get(url).context['adminform'].form
+        data = {
+            name: value for name, value in form.initial.items()
+            if name in form.fields and value is not None
+        }
+        data.update({
+            'category': Category.objects.get(slug='kinh-doanh').pk,
+            'company': self.company.pk,
+            'deadline': job.deadline.isoformat(),
+            'skills': [],
+            'is_active': 'on',
+        })
+
+        self.client.post(url, data)
+
+        job.refresh_from_db()
+        self.assertEqual(job.category.slug, 'kinh-doanh')
+        self.assertEqual(job.classified_by, Job.ClassifiedBy.ADMIN)
+
+
+class MatchRankingTests(TestCase):
+    def test_sort_by_match_ranks_all_jobs_and_loads_full_page(self):
+        from accounts.models import StudentProfile
+
+        employer = User.objects.create_user('employer', password='x', role=User.Role.EMPLOYER)
+        company = Company.objects.create(employer=employer, name='Cong ty')
+        marketing = Category.objects.get(slug='marketing')
+        canva = Skill.objects.get(name='Canva')
+        deadline = timezone.localdate() + timedelta(days=5)
+        for index in range(12):
+            Job.objects.create(
+                company=company, title=f'Tin khac {index}', description='x', requirements='x',
+                location='Cần Thơ', deadline=deadline,
+            )
+        best = Job.objects.create(
+            company=company, title='Tin hop nhat', description='x', requirements='x',
+            location='Hà Nội', deadline=deadline, category=marketing,
+        )
+        best.skills.add(canva)
+        Job.objects.filter(pk=best.pk).update(created_at=timezone.now() - timedelta(days=20))
+        student = User.objects.create_user('student', password='x', role=User.Role.STUDENT)
+        profile = StudentProfile.objects.create(
+            user=student, full_name='SV', school='DH', field_of_study='Marketing', preferred_location='Hà Nội',
+        )
+        profile.skills.add(canva)
+        profile.interested_categories.add(marketing)
+        self.client.force_login(student)
+
+        response = self.client.get(reverse('jobs:job_list'), {'sort': 'match'})
+
+        jobs = response.context['jobs']
+        self.assertEqual(jobs[0].title, 'Tin hop nhat')
+        self.assertGreater(jobs[0].match.percent, jobs[1].match.percent)
+        self.assertEqual(response.context['page_obj'].paginator.count, 13)
+        self.assertEqual(jobs[0].company.name, 'Cong ty')

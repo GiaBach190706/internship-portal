@@ -1,15 +1,17 @@
 # Internship Portal
 
-Nền tảng quản lý tuyển dụng và thực tập cho sinh viên. Giao diện hiện tại dùng HTML thuần cho xác thực, tìm kiếm/lọc việc làm và quản lý tin của nhà tuyển dụng; Django Admin được dùng để quản lý dữ liệu.
+Website tuyển dụng thực tập và việc làm cho sinh viên, viết bằng Django. Sinh viên tìm việc, lưu tin, xem mức độ phù hợp và nộp đơn kèm CV. Nhà tuyển dụng đăng tin và quản lý ứng viên. Quản trị viên quản lý dữ liệu trong Django Admin.
 
-## Yêu cầu
+Dữ liệu việc làm lấy từ bộ dữ liệu thật **VietJobs** (khoảng 15.000 tin phù hợp với sinh viên). Xem mục [Dữ liệu việc làm](#dữ-liệu-việc-làm-vietjobs).
 
-- Python 3.10 trở lên
-- Windows PowerShell
+## Công nghệ
+
+- Python 3.10 trở lên, Django 5.2, SQLite
+- Giao diện: Bootstrap 5.3, Bootstrap Icons, font Be Vietnam Pro (tải qua CDN), JavaScript thuần (`jobs/static/portal/portal.js`)
 
 ## Cài đặt và chạy local
 
-Mở PowerShell tại thư mục dự án và chạy:
+Mở PowerShell tại thư mục dự án:
 
 ```powershell
 python -m venv .venv
@@ -21,108 +23,182 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Mở `http://127.0.0.1:8000/admin/` và đăng nhập bằng tài khoản superuser vừa tạo.
+Mở trang web tại `http://127.0.0.1:8000/`. Trang quản trị nằm ở `http://127.0.0.1:8000/admin/`, đăng nhập bằng tài khoản superuser vừa tạo.
 
 ### Cấu hình môi trường
 
-Project đọc `SECRET_KEY`, `DEBUG` và `ALLOWED_HOSTS` từ file `.env` ở thư mục gốc. Hãy sao chép `.env.example` thành `.env`; giá trị `DEBUG=True` và host local được dùng nếu chưa cấu hình. Trước khi triển khai, đặt secret ngẫu nhiên riêng, `DEBUG=False` và danh sách host thực tế. Không commit `.env`.
+Project đọc `SECRET_KEY`, `DEBUG` và `ALLOWED_HOSTS` từ file `.env`. Nếu chưa cấu hình, project mặc định dùng `DEBUG=True` và host local. Trước khi triển khai, cần đặt secret ngẫu nhiên riêng, `DEBUG=False` và danh sách host thực tế. Không commit file `.env`.
 
-### Dữ liệu demo và kiểm thử
+## Dữ liệu việc làm (VietJobs)
+
+### Nguồn
+
+- Bộ dữ liệu: **VietJobs: A Vietnamese Job Advertisement Dataset**, Hieu Pham Dinh, Hung Nguyen Huy, Mo El-Haj (VinUniversity), LREC 2026. [arXiv:2603.05262](https://arxiv.org/abs/2603.05262).
+- Dữ liệu gồm 48.092 tin thu thập từ TopCV trong tháng 7/2025. Mã nguồn tại [github.com/VinNLP/VietJobs](https://github.com/VinNLP/VietJobs) (giấy phép MIT). File dữ liệu tại [huggingface.co/datasets/dinhieufam/VietJobs](https://huggingface.co/datasets/dinhieufam/VietJobs).
+- Website chỉ dùng dữ liệu này cho mục đích học tập và demo. Tin đã cũ (7/2025), **không phải tin đang tuyển thật**, nên không đưa lên mạng công khai như một trang tuyển dụng thật.
+
+### Nhập dữ liệu
+
+1. Tải file `VietJobs.csv` (khoảng 103 MB) từ HuggingFace.
+2. Chạy lệnh nhập:
 
 ```powershell
-python manage.py seed_demo_data
-python manage.py seed_demo_data --employers 5 --students 30 --jobs 100 --applications 200
-python manage.py test
+python manage.py import_vietjobs C:\duong-dan\VietJobs.csv
+python manage.py import_vietjobs C:\duong-dan\VietJobs.csv --replace          # xóa bản đã nhập rồi nhập lại
+python manage.py import_vietjobs C:\duong-dan\VietJobs.csv --limit 500        # nhập thử 500 tin
+python manage.py import_vietjobs C:\duong-dan\VietJobs.csv --deadline-from 2026-11-05 --deadline-to 2026-12-31
 ```
 
-`seed_demo_data` chỉ chạy khi `DEBUG=True`, có thể chạy lặp lại và in ra tài khoản mẫu cùng mật khẩu. Dữ liệu demo dùng các username `demo_employer_001`, `demo_student_001` và mật khẩu `DemoPass123!`.
+Mất khoảng 15 giây. Lệnh làm những việc sau:
 
-## Đăng ký và xác thực
+- **Chỉ lấy tin phù hợp sinh viên ở Việt Nam:**
+  - tin thực tập (loại "Thực tập" hoặc tiêu đề có "thực tập/intern"),
+  - tin bán thời gian / cộng tác viên / thời vụ,
+  - tin toàn thời gian không yêu cầu kinh nghiệm hoặc yêu cầu dưới 1 năm.
 
-- Mở `http://127.0.0.1:8000/register/` để đăng ký vai trò sinh viên hoặc nhà tuyển dụng. Tài khoản admin chỉ được tạo bởi quản trị viên.
-- Sinh viên nhập họ tên, trường và ngành; nhà tuyển dụng nhập tên công ty để tự tạo hồ sơ công ty.
-- Đăng nhập tại `http://127.0.0.1:8000/login/`. Sinh viên được chuyển đến danh sách việc làm, nhà tuyển dụng đến trang quản lý tin của mình.
-- Dùng nút Đăng xuất trên thanh menu. Trang theo vai trò khác sẽ trả về lỗi 403.
+  Tổng cộng khoảng 15.000 / 48.000 tin.
+- **Chuẩn hóa dữ liệu:**
+  - Lương được đổi từ "triệu" sang VNĐ; 0 nghĩa là "Thỏa thuận".
+  - Địa điểm được quy về 34 tỉnh/thành mới. Quận/huyện và tỉnh cũ được đổi sang tỉnh mới, ví dụ "hà đông" → Hà Nội, "Bình Dương" → TP. Hồ Chí Minh. Tin tuyển ở nhiều nơi ghi đủ các tỉnh, ví dụ "Hà Nội, TP. Hồ Chí Minh".
+  - Mô tả, yêu cầu và quyền lợi được tách thành từng dòng.
+- **Phân loại** lĩnh vực, kỹ năng, loại công việc, kinh nghiệm và trình độ (xem [Phân loại tin](#phân-loại-tin-và-gắn-ai-sau-này)).
+- **Tạo công ty mô phỏng:**
+  - Bộ dữ liệu không có thông tin công ty, nên tin được gom theo lĩnh vực và tỉnh. Mỗi công ty có tối đa 25 tin, tên công ty là tên giả lập.
+  - Mỗi công ty có một tài khoản `vj_company_xxxx` không đăng nhập được.
+  - Trang tin và trang công ty đều ghi rõ là dữ liệu mô phỏng.
+- **Sinh hạn nộp ngẫu nhiên:** bộ dữ liệu không có hạn nộp, nên hạn nộp được chọn ngẫu nhiên trong khoảng cho trước (mặc định 05/11 – 31/12/2026, không sớm hơn ngày mai). Ngày đăng được chọn ngẫu nhiên trong 30 ngày gần nhất.
+- **Lưu dữ liệu gốc** của từng tin (`source`, `source_id`, `raw_data`), để sau này phân loại lại mà không phải nhập lại.
 
-## Quản lý tin tuyển dụng
+### Dữ liệu mẫu và lệnh dọn dẹp
 
-- Nhà tuyển dụng quản lý tin của công ty mình tại `http://127.0.0.1:8000/jobs/manage/`.
-- Có thể thêm, sửa hoặc xóa tin; thao tác xóa yêu cầu xác nhận. Tin mới không nhận hạn nộp đã qua.
-- Tại cùng trang, nhà tuyển dụng có thể ẩn/hiện tin của công ty mình; tin quá hạn cần được sửa hạn nộp trước khi hiện lại.
-- Nhà tuyển dụng chỉ truy cập được tin thuộc công ty của mình; đường dẫn đến tin của công ty khác trả về 404.
+```powershell
+python manage.py seed_demo_data                 # tài khoản mẫu demo_employer_001, demo_student_001 (mật khẩu DemoPass123!)
+python manage.py clear_demo_data                # xóa tài khoản demo_* và dữ liệu của chúng (hỏi xác nhận)
+python manage.py clear_demo_data --vietjobs     # xóa thêm toàn bộ tin và công ty nhập từ VietJobs
+python manage.py clear_demo_data --yes          # không hỏi xác nhận
+```
 
-## Hồ sơ công ty
+- `seed_demo_data` chỉ chạy khi `DEBUG=True`, chủ yếu dùng khi kiểm thử.
+- `clear_demo_data` không xóa tài khoản admin và tài khoản người dùng tự đăng ký. Nếu tài khoản thật đã nộp đơn vào tin sắp bị xóa, lệnh sẽ cảnh báo trước khi xóa.
 
-- Nhà tuyển dụng cập nhật tên, mô tả, website, địa điểm, địa chỉ và quy mô tại `/company/edit/`.
-- Trang công khai `/companies/<id>/` hiển thị thông tin công ty và các tin đang hiển thị, chưa quá hạn; trang cho phép khách chưa đăng nhập xem và phân trang 10 tin.
-- Từ trang danh sách/chi tiết tin, chọn tên công ty để mở trang hồ sơ công khai.
+## Tính năng
 
-### Tự động đóng tin hết hạn
+### Khách và sinh viên
 
-Chạy lệnh thủ công:
+- **Trang chủ `/`** gồm:
+  - Ô tìm kiếm theo từ khóa và địa điểm, có gợi ý khi gõ (hiểu cả cách gõ không dấu và viết tắt như "hcm", "ha noi").
+  - Bộ lọc nhanh.
+  - Số liệu tổng quan, ngành nghề nổi bật, việc làm mới nhất.
+  - Với sinh viên: thêm mục **Việc làm phù hợp với bạn**.
+- **Danh sách việc làm `/jobs/`:**
+  - Lọc theo ngành nghề, loại công việc, hình thức, địa điểm, kỹ năng, mức lương và **kinh nghiệm**. Phân trang 10 tin/trang.
+  - Sắp xếp theo mới nhất, hạn nộp gần nhất, hoặc **phù hợp nhất** (chỉ hiện với sinh viên).
+- **Chi tiết tin `/jobs/<id>/`:** mô tả, yêu cầu, **quyền lợi**, kỹ năng, kinh nghiệm, trình độ, thời gian làm việc. Sinh viên thấy thêm % phù hợp và lý do.
+- **Đăng ký `/register/`:** sau khi đăng ký, người dùng được đưa vào **onboarding** `/onboarding/` để điền hồ sơ theo từng bước. Menu tài khoản hiển thị "Hoàn thiện hồ sơ X%".
+- **Hồ sơ `/profile/`:**
+  - Thông tin cá nhân: trường, ngành học, năm học (trường và ngành chọn từ danh sách gợi ý).
+  - Lĩnh vực quan tâm, kỹ năng (gợi ý theo lĩnh vực đã chọn), mong muốn công việc (loại, hình thức, nơi làm việc, mức lương, thời gian bắt đầu).
+  - CV dạng PDF/DOC/DOCX, tối đa 5 MB.
+- **Lưu tin ♡ `/jobs/saved/`.**
+- **Ứng tuyển:**
+  - Ứng tuyển yêu cầu đã có CV trong hồ sơ. Mỗi tin chỉ nộp được một đơn.
+  - `/applications/` để theo dõi đơn. Đơn ở trạng thái "Đã nộp" có thể rút.
+
+### Nhà tuyển dụng
+
+- **Quản lý tin `/jobs/manage/`:** thêm, sửa, xóa, ẩn/hiện tin. Chỉ thao tác được với tin của công ty mình. Form đăng tin gồm:
+  - ngành nghề, loại công việc (Thực tập / Bán thời gian / Toàn thời gian / Cộng tác viên/Thời vụ), hình thức,
+  - kinh nghiệm, trình độ học vấn,
+  - khoảng lương, địa điểm (nhiều tỉnh cách nhau bằng dấu phẩy), thời gian làm việc, hạn nộp,
+  - mô tả, yêu cầu, quyền lợi, kỹ năng.
+- **Hồ sơ công ty `/company/edit/`:** logo, mô tả, website, quy mô, địa điểm, địa chỉ, lĩnh vực hoạt động. Trang công khai ở `/companies/<id>/`.
+- **Quản lý ứng viên:**
+  - Xem đơn của từng tin, lọc theo trạng thái.
+  - Đổi trạng thái theo luồng: Đã nộp → Đang xét / Chấp nhận / Từ chối; Đang xét → Chấp nhận / Từ chối.
+  - Ghi chú nội bộ (sinh viên không thấy).
+  - Tải CV qua đường dẫn có kiểm tra quyền.
+
+### Quản trị viên
+
+- Django Admin quản lý toàn bộ dữ liệu.
+- Danh sách tin lọc được theo nguồn dữ liệu, kinh nghiệm và "phân loại bởi".
+- Khi admin sửa tay lĩnh vực hoặc kỹ năng của một tin, tin đó được đánh dấu "phân loại bởi: Quản trị viên".
+
+## Cách tính % phù hợp
+
+File `jobs/matching.py`. Mỗi tiêu chí có trọng số; tổng điểm được quy về thang 100.
+
+| Tiêu chí | Điểm | Cách chấm |
+|---|---|---|
+| Kỹ năng | 25 | Trùng 3 kỹ năng (hoặc tất cả, nếu tin yêu cầu ít hơn 3) là đủ điểm. Tin không gắn kỹ năng thì dò kỹ năng của sinh viên trong nội dung tin. |
+| Lĩnh vực | 20 | Tin thuộc lĩnh vực sinh viên quan tâm. |
+| Nơi làm việc | 15 | Đúng tỉnh mong muốn. Tin làm từ xa luôn đạt. |
+| Mức lương | 15 | Đạt mức mong muốn được đủ điểm. Thấp hơn không quá 20%, hoặc "thỏa thuận", được nửa điểm. |
+| Ngành học | 10 | Ngành học liên quan đến lĩnh vực của tin. |
+| Loại công việc | 10 | Đúng loại mong muốn. |
+| Hình thức | 5 | Đúng hình thức mong muốn. "Kết hợp" được nửa điểm. |
+
+- Tin không có thông tin cho một tiêu chí thì tiêu chí đó được bỏ khỏi phép tính.
+- Sinh viên **chưa điền** một tiêu chí thì tiêu chí đó **tạm tính 50%**. Nhờ vậy hồ sơ sơ sài không đạt 100% chỉ nhờ một vài tiêu chí trùng. Trang chi tiết tin liệt kê các mục còn thiếu.
+- Mức đánh giá: từ 80% là "Rất phù hợp", từ 60% là "Phù hợp", từ 40% là "Khá phù hợp".
+- Sắp xếp "Phù hợp nhất" chấm điểm mọi tin đã lọc. Khi chấm chỉ tải các cột cần thiết, và kết quả được lưu cache 5 phút để chuyển trang nhanh.
+
+## Phân loại tin và gắn AI sau này
+
+File `jobs/classification.py`. Bộ phân loại mặc định `RuleClassifier` dùng luật từ khóa:
+
+- **Lĩnh vực:** quy 16 lĩnh vực của VietJobs về 19 lĩnh vực của web. Lĩnh vực gộp được tách tiếp theo tiêu đề, ví dụ "Kế toán" tách khỏi "Tài chính - Ngân hàng".
+- **Kỹ năng:** dò theo nguyên từ, không phân biệt dấu, trong danh sách kỹ năng của tin.
+- **Loại công việc, kinh nghiệm, trình độ:** đọc từ các cột tương ứng của dữ liệu.
+
+Mỗi tin lưu `classified_by` (rule / ai / admin) và `classification_confidence` (độ tin cậy, 0–100).
+
+Để dùng AI, viết một lớp có phương thức `classify(record) -> Classification` rồi đặt `JOB_CLASSIFIER = 'duong.dan.LopCuaBan'` trong settings. Lệnh nhập dữ liệu không cần sửa. Dữ liệu gốc trong `raw_data` cho phép phân loại lại bất cứ lúc nào.
+
+## Quyền truy cập các trang
+
+| Trang | Quyền truy cập |
+|---|---|
+| `/`, `/jobs/`, `/jobs/<id>/`, `/companies/<id>/`, `/jobs/suggestions/` | Mọi người. Nhà tuyển dụng/admin vào `/` được chuyển tới trang quản lý của mình |
+| `/register/`, `/login/` | Khách. Người đã đăng nhập được chuyển hướng |
+| `/logout/` | POST |
+| `/onboarding/` | Sinh viên, nhà tuyển dụng |
+| `/profile/`, `/jobs/saved/`, `/jobs/<id>/save/`, `/jobs/<id>/apply/`, `/applications/`, `/applications/<id>/withdraw/` | Sinh viên |
+| `/jobs/manage/` (thêm/sửa/xóa/ẩn tin), `/company/edit/` | Nhà tuyển dụng, chỉ với dữ liệu của công ty mình |
+| `/jobs/manage/<job_id>/applications/`, `/jobs/manage/applications/<id>/` và tải CV | Nhà tuyển dụng sở hữu tin hoặc admin |
+| `/admin/` | Tài khoản staff/superuser |
+
+Trang không đúng vai trò trả về lỗi 403. File CV không được phục vụ trực tiếp từ `media/`; chỉ logo công ty là công khai.
+
+## Ứng dụng và dữ liệu
+
+- `accounts`: tài khoản với vai trò sinh viên, nhà tuyển dụng hoặc quản trị viên; hồ sơ sinh viên; onboarding.
+- `jobs`: lĩnh vực, kỹ năng, công ty, tin tuyển dụng, tin đã lưu, % phù hợp, nhập và phân loại dữ liệu.
+- `applications`: đơn ứng tuyển và luồng trạng thái.
+
+```text
+User (sinh viên)       1 ── 1 StudentProfile
+StudentProfile         * ── * Skill
+StudentProfile         * ── * Category (lĩnh vực quan tâm)
+User (sinh viên)       1 ── * SavedJob * ── 1 Job
+User (nhà tuyển dụng)  1 ── 1 Company
+Company                * ── * Category (lĩnh vực hoạt động)
+Company                1 ── * Job
+Category               1 ── * Job (tin có thể chưa phân loại)
+Job                    * ── * Skill
+Job                    1 ── * Application * ── 1 User (sinh viên)
+```
+
+## Lệnh định kỳ
 
 ```powershell
 python manage.py close_expired_jobs
 ```
 
-Lệnh chỉ đóng các tin đang hiển thị đã quá hạn; có thể chạy lặp lại an toàn và báo số tin đã đóng. Khi triển khai, có thể đặt lịch chạy định kỳ bằng cron, ví dụ mỗi ngày lúc 00:10: `10 0 * * * /path/to/venv/bin/python /path/to/project/manage.py close_expired_jobs`.
+Lệnh ẩn các tin đang hiển thị đã quá hạn, chạy lặp lại an toàn. Khi triển khai, có thể đặt cron chạy hằng ngày, ví dụ: `10 0 * * * /path/to/venv/bin/python /path/to/project/manage.py close_expired_jobs`.
 
-## Ngành nghề, kỹ năng và hồ sơ
+## Kiểm thử
 
-- Tin tuyển dụng có ngành nghề, loại công việc, hình thức làm việc, mức phụ cấp/lương, kỹ năng yêu cầu và trạng thái hiển thị. Nhà tuyển dụng chọn các thông tin này trong form thêm/sửa tin.
-- Sinh viên có thể chọn kỹ năng khi đăng ký hoặc cập nhật hồ sơ tại `/profile/`, đồng thời chọn ngành nghề quan tâm.
-- Trang `/jobs/` hỗ trợ lọc theo ngành nghề, loại công việc và tìm kiếm theo tiêu đề, mô tả, yêu cầu, địa điểm hoặc công ty.
-- Migration thêm sẵn ngành nghề Công nghệ thông tin, Marketing, Kế toán, Thiết kế, Kinh doanh cùng kỹ năng Python, Django, SQL, Excel và Tiếng Anh. Dữ liệu kỹ năng văn bản cũ của hồ sơ được chuyển thành quan hệ kỹ năng; ngành học cũ được giữ lại trong `field_of_study`.
-
-## Tính năng dành cho sinh viên
-
-- Hồ sơ tại `/profile/` cho phép cập nhật họ tên, trường, ngành học, kỹ năng, ngành nghề quan tâm và CV. CV chỉ nhận PDF/DOC/DOCX, tối đa 5 MB, lưu trong `media/resumes/`.
-- Danh sách tại `/jobs/` chỉ hiển thị tin đang hoạt động và chưa hết hạn; hỗ trợ từ khóa, lọc kết hợp theo ngành, loại công việc, hình thức, địa điểm, kỹ năng, sắp xếp và phân trang 10 tin/trang.
-- Mở `/jobs/<id>/` để xem chi tiết. Ứng tuyển yêu cầu CV đã có trong hồ sơ; một sinh viên chỉ có thể nộp một đơn cho mỗi tin.
-- `/applications/` chỉ hiển thị đơn của sinh viên đang đăng nhập. Đơn ở trạng thái “Đã nộp” có thể rút; trạng thái được giữ lại là “Đã rút”.
-
-## Quyền truy cập các trang
-
-| Trang/view | Quyền truy cập |
-|---|---|
-| `/`, `/register/`, `/login/` | Khách và tài khoản đã đăng nhập (điều hướng phù hợp) |
-| `/logout/` | POST; khách hoặc tài khoản đã đăng nhập |
-| `/profile/`, `/jobs/`, `/jobs/<id>/`, `/jobs/<id>/apply/`, `/applications/`, `/applications/<id>/withdraw/` | Sinh viên |
-| `/jobs/manage/` và thêm/sửa/xóa tin | Nhà tuyển dụng; chỉ thao tác tin của công ty mình |
-| `/jobs/manage/<job_id>/applications/` | Nhà tuyển dụng sở hữu tin hoặc admin |
-| `/jobs/manage/applications/<id>/` và tải CV | Nhà tuyển dụng sở hữu tin hoặc admin |
-| `/admin/` | Tài khoản có quyền truy cập Django Admin (staff/superuser) |
-
-## Quản lý đơn ứng tuyển cho nhà tuyển dụng
-
-- Tại `/jobs/manage/`, chọn “Xem đơn” để xem ứng viên của từng tin; có thể lọc theo trạng thái, sắp xếp ngày nộp và chuyển trang.
-- Trang chi tiết đơn hiển thị hồ sơ, kỹ năng và thư giới thiệu. Nhà tuyển dụng của tin hoặc quản trị viên có thể cập nhật ghi chú nội bộ và đổi trạng thái theo luồng: Đã nộp → Đang xét/Chấp nhận/Từ chối; Đang xét → Chấp nhận/Từ chối. Trạng thái kết thúc và đơn đã rút không thể đổi.
-- Ghi chú nội bộ chỉ hiển thị cho người quản lý đơn, không hiển thị ở trang đơn của sinh viên. Sinh viên thấy thời điểm cập nhật trạng thái mới nhất.
-- CV được tải qua endpoint có kiểm tra quyền: chỉ nhà tuyển dụng của tin hoặc quản trị viên (superuser hoặc vai trò “Quản trị viên”) được tải. Không phục vụ thư mục `media/` trực tiếp; `MEDIA_ROOT` vẫn lưu file CV trong `media/resumes/`.
-
-### Sơ đồ quan hệ dữ liệu
-
-```text
-User (sinh viên) 1 ── 1 StudentProfile
-StudentProfile   * ── * Skill
-StudentProfile   * ── 0..1 Category (ngành nghề quan tâm)
-
-User (nhà tuyển dụng) 1 ── 1 Company
-Company          1 ── * Job
-Category         1 ── * Job (tin cũ có thể chưa phân loại)
-Job              * ── * Skill
-Job              1 ── * Application
-Student (User)   1 ── * Application
+```powershell
+python manage.py test
 ```
-
-## Ứng dụng và dữ liệu
-
-- `accounts`: tài khoản với vai trò sinh viên, nhà tuyển dụng hoặc quản trị viên; hồ sơ sinh viên và CV.
-- `jobs`: công ty và tin tuyển dụng, gồm tiêu đề, mô tả, yêu cầu, địa điểm và hạn nộp.
-- `applications`: đơn ứng tuyển, mặc định ở trạng thái “Đã nộp”; mỗi sinh viên chỉ có thể nộp một đơn cho mỗi tin tuyển dụng.
-
-SQLite được cấu hình sẵn trong `settings.py`. CV tải lên được lưu trong thư mục `media/resumes/`.
-
-## Vai trò quản trị
-
-Tài khoản superuser có quyền truy cập Django Admin. Trường vai trò của tài khoản được quản lý riêng; chọn “Quản trị viên” để đánh dấu vai trò nghiệp vụ, hoặc tạo superuser để cấp quyền quản trị hệ thống.

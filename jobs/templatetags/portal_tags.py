@@ -15,3 +15,12 @@ def versioned_static(path):
     if not absolute_path:
         return url
     return f'{url}?v={int(os.path.getmtime(absolute_path))}'
+
+
+@register.filter
+def thousands(value):
+    """15000 -> '15.000' (dấu chấm phân cách hàng nghìn kiểu Việt Nam)."""
+    try:
+        return f'{int(value):,}'.replace(',', '.')
+    except (TypeError, ValueError):
+        return value

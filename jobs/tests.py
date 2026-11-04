@@ -1212,3 +1212,178 @@ class SavedJobTests(TestCase):
         self.client.force_login(self.employer)
         response = self.client.get(reverse('jobs:job_detail', args=[self.job.pk]))
         self.assertNotContains(response, 'portal-save-btn')
+
+
+class JobMatchingTests(TestCase):
+    def setUp(self):
+        from accounts.models import StudentProfile
+
+        employer = User.objects.create_user(
+            username='employer',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        self.company = Company.objects.create(employer=employer, name='Cong ty A')
+        self.marketing = Category.objects.get(slug='marketing')
+        self.it = Category.objects.get(slug='cong-nghe-thong-tin')
+        self.excel = Skill.objects.get_or_create(name='Excel')[0]
+        self.communication = Skill.objects.get_or_create(name='Giao tiếp')[0]
+        self.english = Skill.objects.get_or_create(name='Tiếng Anh')[0]
+        self.sql = Skill.objects.get_or_create(name='SQL')[0]
+
+        self.student = User.objects.create_user(
+            username='student',
+            password='Safe-password-2026',
+            role=User.Role.STUDENT,
+        )
+        self.profile = StudentProfile.objects.create(
+            user=self.student,
+            full_name='Sinh vien',
+            school='Dai hoc A',
+            field_of_study='Quản trị kinh doanh',
+            preferred_location='Hà Nội',
+            preferred_job_type=Job.JobType.INTERNSHIP,
+            preferred_work_mode=Job.WorkMode.ONSITE,
+            expected_salary=5_000_000,
+        )
+        self.profile.skills.add(self.excel, self.communication, self.english)
+        self.profile.interested_categories.add(self.marketing)
+
+    def make_job(self, title='Thuc tap Marketing', skills=(), **fields):
+        values = {
+            'company': self.company,
+            'category': self.marketing,
+            'title': title,
+            'description': 'Mo ta',
+            'requirements': 'Yeu cau',
+            'location': 'Hà Nội',
+            'job_type': Job.JobType.INTERNSHIP,
+            'work_mode': Job.WorkMode.HYBRID,
+            'salary_min': 3_000_000,
+            'salary_max': 4_000_000,
+            'deadline': timezone.localdate() + timedelta(days=10),
+        }
+        values.update(fields)
+        job = Job.objects.create(**values)
+        job.skills.add(*skills)
+        return job
+
+    def score(self, job):
+        from .matching import StudentMatcher
+
+        return StudentMatcher(self.profile).score(job)
+
+    def test_worked_example(self):
+        job = self.make_job(skills=[self.excel, self.communication, self.english, self.sql])
+
+        result = self.score(job)
+
+        # Đủ 3 kỹ năng (35) + lĩnh vực 20 + ngành 10 + địa điểm 15 + hình thức 10
+        # + lương 4tr so với 5tr mong muốn (2.5) + chế độ kết hợp (2.5) = 95
+        self.assertEqual(result.percent, 95)
+        self.assertEqual(result.level, 'high')
+        self.assertEqual(result.label, 'Rất phù hợp')
+
+    def test_three_matching_skills_is_full_skill_score_even_if_job_lists_many(self):
+        many = [Skill.objects.get_or_create(name=f'Ky nang {i}')[0] for i in range(5)]
+        job = self.make_job(skills=[self.excel, self.communication, self.english, *many])
+
+        self.assertIs(self.score(job).reasons[0].ok, True)
+
+    def test_one_of_three_skills_gives_partial_score(self):
+        job = self.make_job(
+            skills=[self.excel, self.sql, Skill.objects.get_or_create(name='Python')[0]],
+            category=None,
+            work_mode=Job.WorkMode.ONSITE,
+            salary_max=6_000_000,
+        )
+
+        result = self.score(job)
+
+        # Kỹ năng 35*1/3 + địa điểm 15 + hình thức 10 + lương 5 + chế độ 5, trên tổng 70
+        self.assertEqual(result.percent, round(100 * (35 / 3 + 35) / 70))
+        self.assertIsNone(result.reasons[0].ok)
+
+    def test_skills_mentioned_in_description_count_when_job_has_no_tags(self):
+        job = self.make_job(requirements='Thành thạo excel và giao tiep tot')
+
+        reason = self.score(job).reasons[0]
+
+        self.assertIs(reason.ok, True)
+        self.assertIn('Excel (nhắc trong mô tả)', reason.text)
+
+    def test_missing_preferences_are_skipped_not_penalised(self):
+        self.profile.preferred_location = ''
+        self.profile.preferred_job_type = ''
+        self.profile.preferred_work_mode = ''
+        self.profile.expected_salary = None
+        self.profile.save()
+        job = self.make_job(skills=[self.excel], location='Đà Nẵng')
+
+        self.assertEqual(self.score(job).percent, 100)
+
+    def test_location_typed_differently_and_remote_jobs_match(self):
+        def location_reason(job):
+            return next(r for r in self.score(job).reasons if 'Làm việc' in r.text or 'nơi làm việc' in r.text)
+
+        self.assertIs(location_reason(self.make_job(location='Ha Noi')).ok, True)
+        remote = self.make_job(location='TP. Hồ Chí Minh', work_mode=Job.WorkMode.REMOTE)
+        self.assertIn('từ xa', location_reason(remote).text)
+        self.assertIs(location_reason(self.make_job(location='Đà Nẵng')).ok, False)
+
+    def test_salary_and_mismatched_category_reasons(self):
+        job = self.make_job(category=self.it, salary_min=None, salary_max=None)
+
+        texts = [reason.text for reason in self.score(job).reasons]
+
+        self.assertIn('Lĩnh vực Công nghệ thông tin chưa nằm trong lựa chọn của bạn', texts)
+        self.assertIn('Lương thỏa thuận, chưa rõ có đạt mong muốn không', texts)
+
+    def test_job_list_shows_match_badge_and_sorts_by_match(self):
+        weak = self.make_job(title='Viec it phu hop', category=self.it, location='Đà Nẵng')
+        strong = self.make_job(title='Viec rat phu hop', skills=[self.excel])
+        weak.created_at = timezone.now() + timedelta(minutes=1)
+        weak.save()
+        self.client.force_login(self.student)
+
+        newest = self.client.get(reverse('jobs:job_list'))
+        self.assertContains(newest, 'Phù hợp nhất')
+        self.assertEqual(list(newest.context['jobs']), [weak, strong])
+
+        ordered = self.client.get(reverse('jobs:job_list'), {'sort': 'match'})
+        jobs = list(ordered.context['jobs'])
+        self.assertEqual(jobs, [strong, weak])
+        self.assertGreater(jobs[0].match.percent, jobs[1].match.percent)
+        self.assertContains(ordered, f'Phù hợp {jobs[0].match.percent}%')
+
+    def test_guests_get_no_match_sorting(self):
+        self.make_job()
+        response = self.client.get(reverse('jobs:job_list'), {'sort': 'match'})
+
+        self.assertEqual(response.context['selected_sort'], 'newest')
+        self.assertNotContains(response, 'Phù hợp nhất')
+
+    def test_home_lists_matched_jobs_excluding_applied_ones(self):
+        applied = self.make_job(title='Da ung tuyen', skills=[self.excel])
+        Application.objects.create(job=applied, student=self.student)
+        self.make_job(title='Goi y cho ban', skills=[self.excel])
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse('accounts:home'))
+
+        titles = [job.title for job in response.context['matched_jobs']]
+        self.assertEqual(titles, ['Goi y cho ban'])
+        self.assertContains(response, 'Việc làm phù hợp với bạn')
+
+    def test_job_detail_explains_match_or_prompts_for_profile(self):
+        job = self.make_job(skills=[self.excel])
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse('jobs:job_detail', args=[job.pk]))
+        self.assertContains(response, 'Mức độ phù hợp với bạn')
+        self.assertContains(response, 'Đúng lĩnh vực bạn quan tâm: Marketing')
+
+        self.profile.skills.clear()
+        self.profile.interested_categories.clear()
+        response = self.client.get(reverse('jobs:job_detail', args=[job.pk]))
+        self.assertContains(response, 'Thêm kỹ năng hoặc lĩnh vực muốn làm việc')

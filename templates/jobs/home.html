@@ -77,6 +77,34 @@
     </div>
 </section>
 
+{% if matched_jobs %}
+<section class="container pt-5">
+    <div class="d-flex justify-content-between align-items-end gap-3 mb-3">
+        <div>
+            <h2 class="portal-section-title h3 mb-1">Việc làm phù hợp với bạn</h2>
+            <p class="portal-muted mb-0">Gợi ý dựa trên kỹ năng, lĩnh vực và mong muốn trong hồ sơ của bạn.</p>
+        </div>
+        <a href="{% url 'jobs:job_list' %}?sort=match" class="fw-semibold text-nowrap">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        {% for job in matched_jobs %}
+            <div class="col">{% include "jobs/job_card.html" %}</div>
+        {% endfor %}
+    </div>
+</section>
+{% elif match_prompt %}
+<section class="container pt-5">
+    <div class="portal-callout portal-callout-info align-items-center">
+        <i class="bi bi-bullseye"></i>
+        <div class="flex-grow-1">
+            <strong>Nhận gợi ý việc làm phù hợp với bạn</strong>
+            <div class="small">Thêm kỹ năng hoặc lĩnh vực muốn làm việc vào hồ sơ để hệ thống tính mức độ phù hợp của từng tin.</div>
+        </div>
+        <a href="{% url 'accounts:student_profile' %}" class="btn btn-primary btn-sm text-nowrap">Cập nhật hồ sơ</a>
+    </div>
+</section>
+{% endif %}
+
 <section class="container py-5">
     <div class="d-flex justify-content-between align-items-end gap-3 mb-3">
         <div>

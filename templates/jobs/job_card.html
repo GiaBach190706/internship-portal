@@ -11,6 +11,14 @@
         <div class="flex-shrink-0">{% include "jobs/save_button.html" %}</div>
     </div>
 
+    {% if job.match.label %}
+        <div class="mt-3">
+            <span class="portal-match portal-match-{{ job.match.level }}" title="{{ job.match.label }}">
+                <i class="bi bi-bullseye"></i>Phù hợp {{ job.match.percent }}%
+            </span>
+        </div>
+    {% endif %}
+
     <div class="d-flex flex-wrap gap-2 mt-3">
         <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>{{ job.salary_display }}</span>
         <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>

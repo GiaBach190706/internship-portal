@@ -1387,3 +1387,15 @@ class JobMatchingTests(TestCase):
         self.profile.interested_categories.clear()
         response = self.client.get(reverse('jobs:job_detail', args=[job.pk]))
         self.assertContains(response, 'Thêm kỹ năng hoặc lĩnh vực muốn làm việc')
+
+
+class HomeQuickFilterTests(TestCase):
+    def test_home_page_has_quick_filters_that_submit_to_job_list(self):
+        response = self.client.get(reverse('accounts:home'))
+
+        self.assertContains(response, f'action="{reverse("jobs:job_list")}" id="home-search"')
+        for name in ('category', 'job_type', 'work_mode', 'skill', 'salary'):
+            with self.subTest(name=name):
+                self.assertContains(response, f'name="{name}" form="home-search"')
+        self.assertContains(response, 'value="marketing"')
+        self.assertContains(response, 'Từ 5 triệu')

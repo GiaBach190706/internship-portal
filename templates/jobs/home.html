@@ -11,7 +11,7 @@
             <p class="portal-hero-sub mb-0">Kết nối sinh viên với những doanh nghiệp đang tìm kiếm tài năng trẻ.</p>
         </div>
 
-        <form method="get" action="{% url 'jobs:job_list' %}" class="portal-search mx-auto mb-4" style="max-width:960px">
+        <form method="get" action="{% url 'jobs:job_list' %}" id="home-search" class="portal-search mx-auto mb-3" style="max-width:960px">
             <label class="portal-search-field" for="home_q">
                 <i class="bi bi-search"></i>
                 <input type="search" name="q" id="home_q" data-suggest="{% url 'jobs:search_suggestions' %}" data-suggest-empty="Không có gợi ý phù hợp. Bấm Tìm kiếm để tìm theo từ khóa này." autocomplete="off" placeholder="Vị trí, kỹ năng, tên công ty..." aria-label="Từ khóa">
@@ -22,6 +22,44 @@
             </label>
             <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
         </form>
+
+        <div class="portal-home-filters mx-auto mb-4" style="max-width:960px" aria-label="Bộ lọc việc làm">
+            <span class="portal-home-filters-title"><i class="bi bi-funnel me-1"></i>Lọc nhanh</span>
+            <select name="category" form="home-search" class="form-select" aria-label="Ngành nghề">
+                <option value="">Ngành nghề</option>
+                {% for category in categories %}
+                    <option value="{{ category.slug }}">{{ category.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="job_type" form="home-search" class="form-select" aria-label="Loại công việc">
+                <option value="">Loại công việc</option>
+                {% for value, label in job_types %}
+                    <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="work_mode" form="home-search" class="form-select" aria-label="Hình thức làm việc">
+                <option value="">Hình thức</option>
+                {% for value, label in work_modes %}
+                    <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="skill" form="home-search" class="form-select" aria-label="Kỹ năng">
+                <option value="">Kỹ năng</option>
+                {% for group_label, group_skills in skill_groups %}
+                    <optgroup label="{{ group_label }}">
+                        {% for skill_id, skill_name in group_skills %}
+                            <option value="{{ skill_id }}">{{ skill_name }}</option>
+                        {% endfor %}
+                    </optgroup>
+                {% endfor %}
+            </select>
+            <select name="salary" form="home-search" class="form-select" aria-label="Mức lương">
+                <option value="">Mức lương</option>
+                {% for value, label in salary_filters %}
+                    <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
 
         <div class="row g-3 justify-content-center position-relative" style="z-index:1">
             <div class="col-lg-4">

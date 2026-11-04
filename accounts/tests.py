@@ -5,7 +5,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .forms import StudentProfileForm
@@ -623,3 +623,18 @@ class OnboardingTests(TestCase):
         response = self.client.get(reverse('jobs:employer_dashboard'))
 
         self.assertContains(response, 'Hồ sơ của bạn mới hoàn thiện 14%')
+
+
+class CsrfFailureTests(TestCase):
+    def test_stale_admin_login_form_shows_vietnamese_retry_page(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get(reverse('admin:login'))
+
+        response = client.post(
+            f"{reverse('admin:login')}?next=/admin/",
+            {'username': 'x', 'password': 'y', 'csrfmiddlewaretoken': 'stale-token'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'Trang đã cũ, vui lòng tải lại', status_code=403)
+        self.assertContains(response, 'href="/admin/login/?next=/admin/"', status_code=403)

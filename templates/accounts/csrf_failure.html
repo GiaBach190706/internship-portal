@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Phiên làm việc đã thay đổi{% endblock %}
+
+{% block content %}
+    <div class="portal-card portal-error-page">
+        <div class="portal-error-code mb-2"><i class="bi bi-arrow-clockwise"></i></div>
+        <h1 class="h4">Trang đã cũ, vui lòng tải lại</h1>
+        <p class="portal-muted mb-4">
+            Form bạn vừa gửi được mở trước khi bạn đăng nhập hoặc đăng xuất ở một tab khác,
+            nên mã bảo mật của nó không còn hợp lệ. Hãy tải lại trang rồi thao tác lại.
+        </p>
+        <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+            <a href="{{ retry_url }}" class="btn btn-primary"><i class="bi bi-arrow-clockwise me-1"></i>Tải lại trang</a>
+            <a href="{% url 'accounts:home' %}" class="btn btn-soft">Về trang chủ</a>
+        </div>
+    </div>
+{% endblock %}

@@ -19,6 +19,7 @@
                     <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
                     <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
                     <span class="portal-tag">{{ job.get_work_mode_display }}</span>
+                    <span class="portal-tag"><i class="bi bi-award"></i>Kinh nghiệm: {{ job.get_experience_display }}</span>
                     <span class="portal-tag"><i class="bi bi-calendar-event"></i>Hạn nộp {{ job.deadline|date:"d/m/Y" }}</span>
                 </div>
             </div>
@@ -44,6 +45,13 @@
                 <h2>Yêu cầu ứng viên</h2>
                 <div class="portal-prose">{{ job.requirements|linebreaksbr }}</div>
             </section>
+
+            {% if job.benefits %}
+                <section class="portal-card portal-content-block mb-4">
+                    <h2>Quyền lợi</h2>
+                    <div class="portal-prose">{{ job.benefits|linebreaksbr }}</div>
+                </section>
+            {% endif %}
 
             <section class="portal-card portal-content-block mb-4">
                 <h2>Kỹ năng</h2>
@@ -135,19 +143,22 @@
                             <div class="portal-completion-ring portal-match-ring portal-match-ring-{{ match.level|default:'low' }}" style="--value: {{ match.percent }}"><span>{{ match.percent }}%</span></div>
                             <div>
                                 <div class="fw-bold">{{ match.label|default:"Chưa phù hợp lắm" }}</div>
-                                <div class="small portal-muted">Dựa trên {{ match.reasons|length }}/{{ match.total_criteria }} tiêu chí trong hồ sơ</div>
+                                <div class="small portal-muted">Dựa trên {{ match.known_reasons|length }}/{{ match.total_criteria }} tiêu chí trong hồ sơ</div>
                             </div>
                         </div>
                         <ul class="portal-match-reasons">
-                            {% for reason in match.reasons %}
+                            {% for reason in match.known_reasons %}
                                 <li class="{% if reason.ok %}is-ok{% elif reason.ok is None %}is-partial{% else %}is-miss{% endif %}">
                                     <i class="bi {% if reason.ok %}bi-check-circle-fill{% elif reason.ok is None %}bi-dash-circle-fill{% else %}bi-x-circle-fill{% endif %}"></i>
                                     <span>{{ reason.text }}</span>
                                 </li>
                             {% endfor %}
                         </ul>
-                        {% if match.reasons|length < match.total_criteria %}
-                            <p class="small portal-muted mb-1">Một số tiêu chí chưa được tính vì hồ sơ hoặc tin chưa có thông tin (VD: nơi làm việc, mức lương mong muốn).</p>
+                        {% if match.missing_reasons %}
+                            <p class="small portal-muted mb-1">
+                                Hồ sơ chưa có {% for reason in match.missing_reasons %}{{ reason.text }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                nên các tiêu chí này tạm tính 50%.
+                            </p>
                         {% endif %}
                         <a href="{% url 'accounts:student_profile' %}" class="small">Cập nhật hồ sơ để gợi ý chính xác hơn</a>
                     </section>
@@ -164,7 +175,12 @@
                         <li><i class="bi bi-grid"></i><div><small>Ngành nghề</small><strong>{{ job.category|default:"Chưa phân loại" }}</strong></div></li>
                         <li><i class="bi bi-briefcase"></i><div><small>Loại công việc</small><strong>{{ job.get_job_type_display }}</strong></div></li>
                         <li><i class="bi bi-laptop"></i><div><small>Hình thức</small><strong>{{ job.get_work_mode_display }}</strong></div></li>
+                        <li><i class="bi bi-award"></i><div><small>Kinh nghiệm</small><strong>{{ job.get_experience_display }}</strong></div></li>
+                        <li><i class="bi bi-mortarboard"></i><div><small>Trình độ học vấn</small><strong>{{ job.get_education_display }}</strong></div></li>
                         <li><i class="bi bi-geo-alt"></i><div><small>Địa điểm làm việc</small><strong>{{ job.location }}</strong></div></li>
+                        {% if job.working_hours %}
+                            <li><i class="bi bi-clock"></i><div><small>Thời gian làm việc</small><strong>{{ job.working_hours }}</strong></div></li>
+                        {% endif %}
                         <li><i class="bi bi-cash-coin"></i><div><small>Phụ cấp/lương</small><strong>{{ job.salary_display }}</strong></div></li>
                         <li><i class="bi bi-calendar-event"></i><div><small>Hạn nộp</small><strong>{{ job.deadline|date:"d/m/Y" }}</strong></div></li>
                     </ul>
@@ -189,6 +205,9 @@
                     </ul>
                     <a href="{% url 'company_detail' job.company_id %}" class="btn btn-outline-primary w-100 mt-3">Xem trang công ty</a>
                 </section>
+                {% if job.source == "vietjobs" %}
+                    <p class="small portal-muted mb-0"><i class="bi bi-info-circle me-1"></i>Nội dung tin lấy từ bộ dữ liệu VietJobs (LREC 2026, thu thập từ TopCV tháng 7/2025); tên công ty là mô phỏng.</p>
+                {% endif %}
             </div>
         </aside>
     </div>

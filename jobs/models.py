@@ -3,7 +3,7 @@ import uuid
 from django.db import models
 from accounts.models import User, completion_percent
 
-from .choices import JobType, WorkMode
+from .choices import Education, Experience, JobType, WorkMode
 
 
 def company_logo_upload_to(instance, filename):
@@ -86,6 +86,8 @@ CATEGORY_SKILL_GROUPS = {
     'giao-duc-dao-tao': [G.SERVICE, G.LANGUAGE],
     'y-te-duoc': [G.SERVICE],
     'ngon-ngu-bien-phien-dich': [G.LANGUAGE],
+    'dien-dien-tu-vien-thong': [G.OPERATIONS, G.IT],
+    'nong-nghiep-moi-truong': [G.OPERATIONS],
 }
 
 # Nhóm kỹ năng dùng được cho hầu hết công việc, gợi ý sau nhóm theo lĩnh vực.
@@ -186,6 +188,13 @@ class Company(models.Model):
 class Job(models.Model):
     JobType = JobType
     WorkMode = WorkMode
+    Experience = Experience
+    Education = Education
+
+    class ClassifiedBy(models.TextChoices):
+        RULE = 'rule', 'Luật từ khóa'
+        AI = 'ai', 'AI'
+        ADMIN = 'admin', 'Quản trị viên'
 
     company = models.ForeignKey(
         Company,
@@ -235,15 +244,55 @@ class Job(models.Model):
         verbose_name='kỹ năng',
     )
     location = models.CharField('địa điểm', max_length=255, db_index=True)
+    experience = models.CharField(
+        'kinh nghiệm',
+        max_length=20,
+        choices=Experience.choices,
+        default=Experience.NONE,
+        db_index=True,
+    )
+    education = models.CharField(
+        'trình độ học vấn',
+        max_length=20,
+        choices=Education.choices,
+        default=Education.NONE,
+    )
+    working_hours = models.CharField('thời gian làm việc', max_length=255, blank=True, default='')
+    benefits = models.TextField('quyền lợi', blank=True, default='')
     deadline = models.DateField('hạn nộp', db_index=True)
     created_at = models.DateTimeField('ngày tạo', auto_now_add=True)
     updated_at = models.DateTimeField('cập nhật lần cuối', auto_now=True)
     is_active = models.BooleanField('đang hiển thị', default=True, db_index=True)
 
+    # Tin nhập từ bộ dữ liệu ngoài: nguồn, mã tin bên nguồn và các trường gốc (chưa chuẩn hóa)
+    # để sau này phân loại lại (bằng luật hoặc AI) mà không phải nhập lại.
+    source = models.CharField('nguồn dữ liệu', max_length=30, blank=True, default='', db_index=True)
+    source_id = models.CharField('mã tin ở nguồn', max_length=64, blank=True, default='')
+    raw_data = models.JSONField('dữ liệu gốc', blank=True, default=dict)
+    classified_by = models.CharField(
+        'phân loại bởi',
+        max_length=10,
+        choices=ClassifiedBy.choices,
+        blank=True,
+        default='',
+    )
+    classification_confidence = models.PositiveSmallIntegerField(
+        'độ tin cậy phân loại (%)',
+        null=True,
+        blank=True,
+    )
+
     class Meta:
         ordering = ['-created_at']
         verbose_name = 'tin tuyển dụng'
         verbose_name_plural = 'tin tuyển dụng'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source', 'source_id'],
+                condition=~models.Q(source=''),
+                name='unique_job_per_source_id',
+            ),
+        ]
 
     def __str__(self):
         return self.title

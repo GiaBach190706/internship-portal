@@ -30,6 +30,10 @@
                         <div class="col-md-4">{% include "accounts/form_field.html" with field=form.job_type %}</div>
                         <div class="col-md-4">{% include "accounts/form_field.html" with field=form.work_mode %}</div>
                     </div>
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.experience %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.education %}</div>
+                    </div>
                 </fieldset>
 
                 <fieldset class="portal-form-section">
@@ -43,12 +47,15 @@
                         <div class="col-md-6">{% include "accounts/form_field.html" with field=form.location %}</div>
                         <div class="col-md-6">{% include "accounts/form_field.html" with field=form.deadline %}</div>
                     </div>
+                    <p class="portal-help mt-n2 mb-3">Tuyển ở nhiều nơi thì ghi các tỉnh/thành cách nhau bằng dấu phẩy.</p>
+                    {% include "accounts/form_field.html" with field=form.working_hours %}
                 </fieldset>
 
                 <fieldset class="portal-form-section">
                     <legend>Nội dung tin</legend>
                     {% include "accounts/form_field.html" with field=form.description %}
                     {% include "accounts/form_field.html" with field=form.requirements %}
+                    {% include "accounts/form_field.html" with field=form.benefits %}
                     {% include "accounts/form_field.html" with field=form.skills %}
                     {% include "accounts/form_field.html" with field=form.new_skills %}
                 </fieldset>

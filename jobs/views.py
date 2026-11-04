@@ -1,6 +1,8 @@
+import hashlib
 from datetime import timedelta
 
 from django.contrib import messages
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
@@ -25,6 +27,11 @@ SALARY_FILTERS = (
 )
 
 
+# Số gợi ý tối đa cho vị trí / công ty (lấy những cái có nhiều tin nhất) để dữ liệu gửi về gọn.
+MAX_TITLE_SUGGESTIONS = 400
+MAX_COMPANY_SUGGESTIONS = 150
+
+
 def search_suggestions(request):
     """Gợi ý cho ô từ khóa: vị trí đang tuyển, ngành nghề, kỹ năng và công ty."""
     jobs = open_jobs()
@@ -36,13 +43,23 @@ def search_suggestions(request):
             seen.add(label.casefold())
             rows.append([label, kind])
 
-    for title in jobs.order_by('title').values_list('title', flat=True).distinct():
+    titles = (
+        jobs.values('title').annotate(count=Count('id'))
+        .order_by('-count', 'title')[:MAX_TITLE_SUGGESTIONS]
+    )
+    for title in sorted(row['title'] for row in titles):
         add(title, 'Vị trí')
     for name in Category.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
         add(name, 'Ngành nghề')
     for name in Skill.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
         add(name, 'Kỹ năng')
-    for name in Company.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
+    companies = (
+        Company.objects.annotate(open_job_count=open_job_count())
+        .filter(open_job_count__gt=0)
+        .order_by('-open_job_count', 'name')
+        .values_list('name', flat=True)[:MAX_COMPANY_SUGGESTIONS]
+    )
+    for name in companies:
         add(name, 'Công ty')
     return JsonResponse(rows, safe=False, json_dumps_params={'ensure_ascii': False})
 
@@ -60,6 +77,9 @@ def open_job_count():
 
 MATCHED_JOBS_ON_HOME = 6
 MIN_MATCH_PERCENT_ON_HOME = 40
+# Trang chủ chỉ chấm điểm chừng này tin mới nhất cùng lĩnh vực / có kỹ năng trùng.
+HOME_MATCH_CANDIDATES = 1500
+MATCH_RANK_CACHE_SECONDS = 300
 
 
 def student_matcher(user):
@@ -74,6 +94,24 @@ def student_matcher(user):
     return StudentMatcher(profile) if profile else None
 
 
+def jobs_in_order(queryset, ids):
+    """Tải các tin theo đúng thứ tự ids."""
+    by_id = queryset.in_bulk(ids)
+    return [by_id[pk] for pk in ids if pk in by_id]
+
+
+def ranked_job_ids(matcher, jobs, cache_scope):
+    """Danh sách (id, %) đã xếp hạng, lưu cache ngắn để chuyển trang không phải chấm lại."""
+    key = 'match-rank:' + hashlib.sha256(
+        f'{matcher.profile.pk}|{matcher.fingerprint}|{cache_scope}'.encode(),
+    ).hexdigest()
+    ranked = cache.get(key)
+    if ranked is None:
+        ranked = matcher.rank(jobs)
+        cache.set(key, ranked, MATCH_RANK_CACHE_SECONDS)
+    return ranked
+
+
 def home_page(request):
     jobs = open_jobs()
     matcher = student_matcher(request.user)
@@ -86,20 +124,22 @@ def home_page(request):
     matched_jobs = []
     if can_match:
         matcher.score_jobs(latest_jobs)
-        candidates = matcher.score_jobs(
-            jobs.exclude(applications__student=request.user)
-            .select_related('company', 'category')
-            .prefetch_related('skills')
-            .order_by('-created_at'),
+        related = Q(skills__in=list(matcher.skills)) | Q(category__in=matcher.category_ids)
+        candidate_ids = list(
+            jobs.filter(related)
+            .exclude(applications__student=request.user)
+            .order_by('-created_at')
+            .values_list('pk', flat=True)
+            .distinct()[:HOME_MATCH_CANDIDATES]
         )
-        matched_jobs = sorted(
-            (
-                job for job in candidates
-                if job.match and job.match.percent >= MIN_MATCH_PERCENT_ON_HOME
-            ),
-            key=lambda job: job.match.percent,
-            reverse=True,
-        )[:MATCHED_JOBS_ON_HOME]
+        ranked = ranked_job_ids(matcher, Job.objects.filter(pk__in=candidate_ids), 'home')
+        top_ids = [
+            pk for pk, percent in ranked if percent >= MIN_MATCH_PERCENT_ON_HOME
+        ][:MATCHED_JOBS_ON_HOME]
+        matched_jobs = matcher.score_jobs(jobs_in_order(
+            jobs.select_related('company', 'category').prefetch_related('skills'),
+            top_ids,
+        ))
     return render(
         request,
         'jobs/home.html',
@@ -143,6 +183,7 @@ def job_list(request):
     location = request.GET.get('location', '').strip()
     skill_id = request.GET.get('skill', '').strip()
     salary = request.GET.get('salary', '').strip()
+    experience = request.GET.get('experience', '').strip()
     search_query = request.GET.get('q', '').strip()
     ordering = request.GET.get('sort', 'newest').strip()
     matcher = student_matcher(request.user)
@@ -154,6 +195,10 @@ def job_list(request):
         jobs = jobs.filter(job_type=job_type)
     if work_mode in Job.WorkMode.values:
         jobs = jobs.filter(work_mode=work_mode)
+    if experience in Job.Experience.values:
+        jobs = jobs.filter(experience=experience)
+    else:
+        experience = ''
     if location:
         # Khớp cả chữ người dùng gõ lẫn tên chuẩn, vì địa điểm do nhà tuyển dụng tự nhập.
         typed_location, location = location, resolve_location(location)
@@ -190,10 +235,12 @@ def job_list(request):
         jobs = jobs.order_by('-created_at')
 
     if ordering == 'match':
-        # Phải chấm điểm mọi tin đã lọc rồi mới sắp xếp và chia trang.
-        scored = matcher.score_jobs(jobs.distinct())
-        scored.sort(key=lambda job: job.match.percent if job.match else -1, reverse=True)
-        page_obj = Paginator(scored, 10).get_page(request.GET.get('page'))
+        # Phải chấm điểm mọi tin đã lọc rồi mới sắp xếp và chia trang; chỉ tải đầy đủ tin của trang.
+        filters = request.GET.copy()
+        filters.pop('page', None)
+        ranked = ranked_job_ids(matcher, jobs.distinct(), filters.urlencode())
+        page_obj = Paginator([pk for pk, _ in ranked], 10).get_page(request.GET.get('page'))
+        page_obj.object_list = matcher.score_jobs(jobs_in_order(jobs, list(page_obj.object_list)))
     else:
         page_obj = Paginator(jobs.distinct(), 10).get_page(request.GET.get('page'))
         if can_match:
@@ -212,6 +259,8 @@ def job_list(request):
             'job_types': Job.JobType.choices,
             'work_modes': Job.WorkMode.choices,
             'salary_filters': SALARY_FILTERS,
+            'experiences': Job.Experience.choices,
+            'selected_experience': experience,
             'selected_salary': salary,
             'selected_category': category_slug,
             'selected_job_type': job_type,

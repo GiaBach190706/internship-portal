@@ -209,14 +209,24 @@ class JobForm(SkillInputMixin, forms.ModelForm):
             'salary_min',
             'salary_max',
             'skills',
+            'experience',
+            'education',
             'description',
             'requirements',
+            'benefits',
             'location',
+            'working_hours',
             'deadline',
             'is_active',
         )
         widgets = {
             'deadline': forms.DateInput(attrs={'type': 'date'}),
+            'benefits': forms.Textarea(attrs={
+                'rows': 5,
+                'placeholder': 'Mỗi quyền lợi một dòng, VD: Phụ cấp ăn trưa, Được đào tạo bài bản...',
+            }),
+            'working_hours': forms.TextInput(attrs={'placeholder': 'VD: Thứ 2 - Thứ 6 (08:00 - 17:00)'}),
+            'location': forms.TextInput(attrs={'placeholder': 'VD: Hà Nội, TP. Hồ Chí Minh'}),
             'salary_min': forms.NumberInput(attrs={'step': 500000, 'placeholder': 'VD: 3000000'}),
             'salary_max': forms.NumberInput(attrs={'step': 500000, 'placeholder': 'VD: 5000000'}),
         }

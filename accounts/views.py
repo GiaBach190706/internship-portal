@@ -126,6 +126,16 @@ class RoleLoginView(LoginView):
         return self.get_redirect_url() or role_home_url(self.request.user)
 
 
+def csrf_failure(request, reason=''):
+    # Chỉ quay lại đúng trang hiện tại (GET) để lấy form với mã bảo mật mới.
+    return render(
+        request,
+        'accounts/csrf_failure.html',
+        {'retry_url': request.get_full_path()},
+        status=403,
+    )
+
+
 @require_POST
 def logout_view(request):
     logout(request)

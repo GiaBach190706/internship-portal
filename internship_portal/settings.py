@@ -158,3 +158,6 @@ MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 LOGIN_URL = 'accounts:login'
+
+# Trang báo lỗi CSRF bằng tiếng Việt (VD: form đăng nhập mở từ trước khi đăng nhập ở tab khác).
+CSRF_FAILURE_VIEW = 'accounts.views.csrf_failure'

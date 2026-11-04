@@ -1,10 +1,6 @@
-import json
-import unicodedata
 from datetime import timedelta
-from functools import lru_cache
 
 from django.contrib import messages
-from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
@@ -17,6 +13,8 @@ from accounts.decorators import role_required
 from accounts.models import StudentProfile, User
 
 from .forms import CompanyForm, JobForm
+from .locations import resolve_location
+from .matching import StudentMatcher
 from .models import Category, Company, Job, SavedJob, Skill, grouped_skill_choices
 
 SALARY_FILTERS = (
@@ -25,51 +23,6 @@ SALARY_FILTERS = (
     ('10', 'Từ 10 triệu'),
     ('15', 'Từ 15 triệu'),
 )
-
-
-# Cách gõ tắt / không dấu phổ biến cho các thành phố lớn.
-LOCATION_ALIASES = {
-    'hn': 'Hà Nội',
-    'hcm': 'TP. Hồ Chí Minh',
-    'tphcm': 'TP. Hồ Chí Minh',
-    'tp hcm': 'TP. Hồ Chí Minh',
-    'sai gon': 'TP. Hồ Chí Minh',
-    'saigon': 'TP. Hồ Chí Minh',
-    'sg': 'TP. Hồ Chí Minh',
-    'dn': 'Đà Nẵng',
-    'hp': 'Hải Phòng',
-    'ct': 'Cần Thơ',
-}
-
-
-def normalize_text(text):
-    """Chữ thường, bỏ dấu tiếng Việt và dấu câu: 'TP. Hồ Chí Minh' -> 'tp ho chi minh'."""
-    text = unicodedata.normalize('NFD', text.lower().replace('đ', 'd'))
-    text = ''.join(char for char in text if not unicodedata.combining(char))
-    return ' '.join(''.join(char if char.isalnum() else ' ' for char in text).split())
-
-
-@lru_cache(maxsize=1)
-def province_names():
-    path = finders.find('portal/data/provinces.json')
-    if not path:
-        return ()
-    with open(path, encoding='utf-8') as file:
-        return tuple(row[0] for row in json.load(file))
-
-
-def resolve_location(location):
-    """Đổi địa điểm gõ không dấu / viết tắt ("ha noi", "hcm") thành tên tỉnh/thành chuẩn."""
-    key = normalize_text(location)
-    if not key:
-        return location
-    if key in LOCATION_ALIASES:
-        return LOCATION_ALIASES[key]
-    for name in province_names():
-        name_key = normalize_text(name)
-        if key in (name_key, name_key.removeprefix('tp ')):
-            return name
-    return location
 
 
 def search_suggestions(request):
@@ -105,8 +58,48 @@ def open_job_count():
     )
 
 
+MATCHED_JOBS_ON_HOME = 6
+MIN_MATCH_PERCENT_ON_HOME = 40
+
+
+def student_matcher(user):
+    """Bộ chấm % phù hợp cho sinh viên đang đăng nhập; None với khách / vai trò khác."""
+    if not (user.is_authenticated and user.role == User.Role.STUDENT):
+        return None
+    profile = (
+        StudentProfile.objects.filter(user=user)
+        .prefetch_related('skills')
+        .first()
+    )
+    return StudentMatcher(profile) if profile else None
+
+
 def home_page(request):
     jobs = open_jobs()
+    matcher = student_matcher(request.user)
+    can_match = bool(matcher and matcher.can_match)
+    latest_jobs = list(
+        jobs.select_related('company', 'category')
+        .prefetch_related('skills')
+        .order_by('-created_at')[:9]
+    )
+    matched_jobs = []
+    if can_match:
+        matcher.score_jobs(latest_jobs)
+        candidates = matcher.score_jobs(
+            jobs.exclude(applications__student=request.user)
+            .select_related('company', 'category')
+            .prefetch_related('skills')
+            .order_by('-created_at'),
+        )
+        matched_jobs = sorted(
+            (
+                job for job in candidates
+                if job.match and job.match.percent >= MIN_MATCH_PERCENT_ON_HOME
+            ),
+            key=lambda job: job.match.percent,
+            reverse=True,
+        )[:MATCHED_JOBS_ON_HOME]
     return render(
         request,
         'jobs/home.html',
@@ -118,9 +111,9 @@ def home_page(request):
             'hiring_company_count': Company.objects.filter(
                 jobs__in=jobs,
             ).distinct().count(),
-            'latest_jobs': jobs.select_related('company', 'category')
-            .prefetch_related('skills')
-            .order_by('-created_at')[:9],
+            'latest_jobs': latest_jobs,
+            'matched_jobs': matched_jobs,
+            'match_prompt': bool(matcher) and not can_match,
             'top_categories': Category.objects.annotate(
                 open_job_count=open_job_count(),
             ).order_by('-open_job_count', 'name')[:8],
@@ -148,6 +141,8 @@ def job_list(request):
     salary = request.GET.get('salary', '').strip()
     search_query = request.GET.get('q', '').strip()
     ordering = request.GET.get('sort', 'newest').strip()
+    matcher = student_matcher(request.user)
+    can_match = bool(matcher and matcher.can_match)
 
     if category_slug:
         jobs = jobs.filter(category__slug=category_slug)
@@ -184,12 +179,21 @@ def job_list(request):
 
     if ordering == 'deadline':
         jobs = jobs.order_by('deadline', '-created_at')
+    elif ordering == 'match' and can_match:
+        jobs = jobs.order_by('-created_at')
     else:
         ordering = 'newest'
         jobs = jobs.order_by('-created_at')
 
-    paginator = Paginator(jobs.distinct(), 10)
-    page_obj = paginator.get_page(request.GET.get('page'))
+    if ordering == 'match':
+        # Phải chấm điểm mọi tin đã lọc rồi mới sắp xếp và chia trang.
+        scored = matcher.score_jobs(jobs.distinct())
+        scored.sort(key=lambda job: job.match.percent if job.match else -1, reverse=True)
+        page_obj = Paginator(scored, 10).get_page(request.GET.get('page'))
+    else:
+        page_obj = Paginator(jobs.distinct(), 10).get_page(request.GET.get('page'))
+        if can_match:
+            page_obj.object_list = matcher.score_jobs(page_obj.object_list)
     query_params = request.GET.copy()
     if 'page' in query_params:
         del query_params['page']
@@ -211,6 +215,7 @@ def job_list(request):
             'selected_location': location,
             'selected_skill': skill_id,
             'selected_sort': ordering,
+            'can_match': can_match,
             'search_query': search_query,
             'query_string': query_params.urlencode(),
         },
@@ -222,14 +227,17 @@ def job_detail(request, pk):
         open_jobs().select_related('company', 'category').prefetch_related('skills'),
         pk=pk,
     )
-    application = profile = None
+    application = profile = match = None
     is_student = (
         request.user.is_authenticated
         and request.user.role == User.Role.STUDENT
     )
+    matcher = student_matcher(request.user)
     if is_student:
         application = job.applications.filter(student=request.user).first()
-        profile = StudentProfile.objects.filter(user=request.user).first()
+        profile = matcher.profile if matcher else None
+        if matcher and matcher.can_match:
+            match = matcher.score(job)
     return render(
         request,
         'jobs/job_detail.html',
@@ -238,6 +246,8 @@ def job_detail(request, pk):
             'application': application,
             'student_profile': profile,
             'is_student': is_student,
+            'match': match,
+            'match_prompt': is_student and not (matcher and matcher.can_match),
         },
     )
 

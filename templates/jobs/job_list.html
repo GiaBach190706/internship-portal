@@ -128,6 +128,7 @@
                     <select name="sort" id="id_sort" form="job-filter" class="portal-input py-2" onchange="this.form.submit()">
                         <option value="newest" {% if selected_sort == "newest" %}selected{% endif %}>Mới nhất</option>
                         <option value="deadline" {% if selected_sort == "deadline" %}selected{% endif %}>Hạn nộp gần nhất</option>
+                        {% if can_match %}<option value="match" {% if selected_sort == "match" %}selected{% endif %}>Phù hợp nhất</option>{% endif %}
                     </select>
                 </div>
             </div>

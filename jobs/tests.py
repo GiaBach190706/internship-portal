@@ -1035,3 +1035,62 @@ class CloseExpiredJobsCommandTests(TestCase):
         self.assertTrue(current_job.is_active)
         self.assertIn('1', first_output.getvalue())
         self.assertIn('0', second_output.getvalue())
+
+
+class SearchSuggestionTests(TestCase):
+    def setUp(self):
+        employer = User.objects.create_user(
+            username='employer',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        self.company = Company.objects.create(employer=employer, name='Công ty Gợi Ý')
+        self.category = Category.objects.get(slug='marketing')
+        self.skill = Skill.objects.create(name='Viết content')
+        job = Job.objects.create(
+            company=self.company,
+            category=self.category,
+            title='Thực tập Marketing',
+            description='Mô tả',
+            requirements='Yêu cầu',
+            location='Hà Nội',
+            deadline=timezone.localdate() + timedelta(days=10),
+        )
+        job.skills.add(self.skill)
+        Job.objects.create(
+            company=self.company,
+            title='Tin đã hết hạn',
+            description='Mô tả',
+            requirements='Yêu cầu',
+            location='Hà Nội',
+            deadline=timezone.localdate() - timedelta(days=1),
+        )
+
+    def test_suggestions_list_titles_categories_skills_and_companies_of_open_jobs(self):
+        response = self.client.get(reverse('jobs:search_suggestions'))
+
+        self.assertEqual(response.status_code, 200)
+        rows = response.json()
+        self.assertIn(['Thực tập Marketing', 'Vị trí'], rows)
+        self.assertIn(['Viết content', 'Kỹ năng'], rows)
+        self.assertIn(['Công ty Gợi Ý', 'Công ty'], rows)
+        self.assertNotIn(['Tin đã hết hạn', 'Vị trí'], rows)
+        self.assertIn([self.category.name, 'Ngành nghề'], rows)
+
+    def test_keyword_search_matches_skill_names(self):
+        response = self.client.get(reverse('jobs:job_list'), {'q': 'Viết content'})
+
+        self.assertContains(response, 'Thực tập Marketing')
+
+    def test_location_typed_without_accents_or_abbreviated_still_matches(self):
+        for typed in ('ha noi', 'HN', 'Hà Nội'):
+            with self.subTest(typed=typed):
+                response = self.client.get(reverse('jobs:job_list'), {'location': typed})
+                self.assertContains(response, 'Thực tập Marketing')
+                self.assertEqual(response.context['selected_location'], 'Hà Nội')
+
+    def test_search_inputs_use_suggestion_combobox(self):
+        response = self.client.get(reverse('jobs:job_list'))
+
+        self.assertContains(response, f'data-suggest="{reverse("jobs:search_suggestions")}"')
+        self.assertContains(response, 'portal/data/provinces.json')

@@ -313,6 +313,8 @@
     function setupSuggestInputs() {
         document.querySelectorAll('input[data-suggest]').forEach(function (input) {
             var url = input.getAttribute('data-suggest');
+            var emptyText = input.getAttribute('data-suggest-empty') ||
+                'Không có trong danh sách. Bạn cứ nhập đầy đủ tên rồi tiếp tục.';
             var wrap = el('div', 'portal-suggest');
             input.parentNode.insertBefore(wrap, input);
             wrap.appendChild(input);
@@ -369,7 +371,7 @@
                 matches = search(tokens).slice(0, 300);
                 menu.innerHTML = '';
                 if (!matches.length) {
-                    menu.appendChild(el('div', 'portal-tags-empty', 'Không có trong danh sách. Bạn cứ nhập đầy đủ tên rồi tiếp tục.'));
+                    menu.appendChild(el('div', 'portal-tags-empty', emptyText));
                 } else if (!tokens.length) {
                     menu.appendChild(el('div', 'portal-tags-menu-title', 'Gõ để lọc nhanh · ' + entries.length + ' lựa chọn'));
                 }

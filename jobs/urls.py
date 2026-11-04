@@ -13,6 +13,7 @@ app_name = 'jobs'
 
 urlpatterns = [
     path('', views.job_list, name='job_list'),
+    path('suggestions/', views.search_suggestions, name='search_suggestions'),
     path('manage/', views.employer_dashboard, name='employer_dashboard'),
     path(
         'manage/<int:pk>/visibility/',

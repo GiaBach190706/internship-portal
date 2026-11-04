@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Hoàn thiện hồ sơ{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9 col-xl-8">
+        <div class="portal-onboarding-head mb-4">
+            <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+                <span class="small fw-semibold text-primary">Bước {{ step }}/{{ total_steps }}</span>
+                {% if step < total_steps %}
+                    <a href="{{ finish_url }}" class="small portal-muted">Bỏ qua tất cả <i class="bi bi-chevron-double-right"></i></a>
+                {% endif %}
+            </div>
+            <div class="progress portal-progress" role="progressbar" aria-label="Tiến trình onboarding"
+                 aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" style="width: {{ progress }}%"></div>
+            </div>
+            <ol class="portal-steps mt-3">
+                {% for title in steps %}
+                    <li class="{% if forloop.counter < step %}is-done{% elif forloop.counter == step %}is-current{% endif %}">
+                        <span class="portal-step-dot">{% if forloop.counter < step %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+                        <span class="portal-step-label">{{ title }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        </div>
+
+        {% if form %}
+            <form method="post" enctype="multipart/form-data" class="portal-card portal-content-block" novalidate>
+                {% csrf_token %}
+                <div class="d-flex gap-3 align-items-start mb-4">
+                    <span class="portal-onboarding-icon"><i class="bi {{ current.icon }}"></i></span>
+                    <div>
+                        <h1 class="h4 mb-1">{{ current.title }}</h1>
+                        <p class="portal-muted mb-0 small">{{ current.description }}</p>
+                    </div>
+                </div>
+
+                {% if form.errors %}
+                    <div class="portal-form-alert" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% empty %}Vui lòng kiểm tra lại các trường được đánh dấu bên dưới.{% endfor %}</div>
+                    </div>
+                {% endif %}
+
+                {% if user.role == "student" and step == 1 %}
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.academic_year %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.available_from %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.preferred_job_type %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.preferred_work_mode %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.preferred_location %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.expected_salary %}</div>
+                    </div>
+                {% elif user.role == "student" %}
+                    {% include "accounts/form_field.html" with field=form.skills %}
+                    {% include "accounts/form_field.html" with field=form.new_skills %}
+                    {% if form.instance.resume %}
+                        <div class="portal-file mb-3">
+                            <i class="bi bi-file-earmark-check"></i>
+                            <div class="flex-grow-1" style="min-width:0">
+                                <div class="fw-semibold portal-clamp-1">Đã có CV: {{ form.instance.resume.name|cut:"resumes/" }}</div>
+                                <small class="portal-muted">Tải file mới bên dưới nếu muốn thay thế.</small>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% include "accounts/form_field.html" with field=form.resume %}
+                    <div class="portal-help mt-n2">Chấp nhận PDF, DOC, DOCX, tối đa 5 MB.</div>
+                {% else %}
+                    <div class="d-flex gap-3 align-items-start">
+                        <span class="portal-logo flex-shrink-0" style="width:72px;height:72px">{% include "jobs/logo_inner.html" with company=form.instance %}</span>
+                        <div class="flex-grow-1" style="min-width:0">{% include "accounts/form_field.html" with field=form.logo %}</div>
+                    </div>
+                    {% include "accounts/form_field.html" with field=form.description %}
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.website %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.company_size %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.location %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.address %}</div>
+                    </div>
+                {% endif %}
+
+                <div class="d-flex flex-column-reverse flex-sm-row justify-content-between align-items-sm-center gap-2 mt-2">
+                    {% if previous_url %}
+                        <a href="{{ previous_url }}" class="btn btn-link px-0 text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Quay lại</a>
+                    {% else %}
+                        <span></span>
+                    {% endif %}
+                    <div class="d-flex gap-2">
+                        <a href="{{ next_url }}" class="btn btn-soft flex-fill">Bỏ qua</a>
+                        <button type="submit" class="btn btn-primary px-4 flex-fill">Lưu và tiếp tục<i class="bi bi-arrow-right ms-1"></i></button>
+                    </div>
+                </div>
+            </form>
+        {% else %}
+            <section class="portal-card portal-content-block text-center">
+                <span class="portal-onboarding-icon portal-onboarding-icon-lg mx-auto mb-3"><i class="bi bi-rocket-takeoff"></i></span>
+                <h1 class="h4 mb-2">Tuyệt vời, bạn đã sẵn sàng!</h1>
+                <p class="portal-muted mb-4">
+                    Hồ sơ của bạn đã hoàn thiện <strong class="text-primary">{{ completion_percent }}%</strong>.
+                    {% if completion_percent < 100 %}Bạn có thể bổ sung các mục còn thiếu bất cứ lúc nào.{% endif %}
+                </p>
+
+                <div class="portal-onboarding-summary text-start mx-auto mb-4">
+                    <div class="progress portal-progress mb-3" role="progressbar" aria-label="Mức độ hoàn thiện hồ sơ"
+                         aria-valuenow="{{ completion_percent }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: {{ completion_percent }}%"></div>
+                    </div>
+                    <ul class="portal-checklist">
+                        {% for label, done in completion_items %}
+                            <li class="{% if done %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>{{ label }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+                    {% if user.role == "student" %}
+                        <a href="{% url 'jobs:job_list' %}" class="btn btn-primary px-4"><i class="bi bi-search me-1"></i>Khám phá việc làm</a>
+                        <a href="{% url 'accounts:student_profile' %}" class="btn btn-soft">Xem hồ sơ của tôi</a>
+                    {% else %}
+                        <a href="{% url 'jobs:job_create' %}" class="btn btn-primary px-4"><i class="bi bi-plus-lg me-1"></i>Đăng tin tuyển dụng đầu tiên</a>
+                        <a href="{% url 'jobs:employer_dashboard' %}" class="btn btn-soft">Tới trang quản lý</a>
+                    {% endif %}
+                </div>
+                {% if previous_url %}
+                    <a href="{{ previous_url }}" class="d-inline-block small portal-muted mt-3"><i class="bi bi-arrow-left me-1"></i>Quay lại bước trước</a>
+                {% endif %}
+            </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

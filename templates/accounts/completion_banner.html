@@ -1,0 +1,12 @@
+{% if profile_completion and profile_completion < 100 %}
+    <div class="portal-completion-banner{% if extra_class %} {{ extra_class }}{% endif %}">
+        <div class="portal-completion-ring" style="--value: {{ profile_completion }}"><span>{{ profile_completion }}%</span></div>
+        <div class="flex-grow-1">
+            <div class="fw-semibold">Hồ sơ của bạn mới hoàn thiện {{ profile_completion }}%</div>
+            <div class="small portal-muted">
+                {% if user.role == "employer" %}Bổ sung logo, giới thiệu và quy mô để thu hút nhiều ứng viên hơn.{% else %}Hoàn thiện hồ sơ để nhận gợi ý việc làm chính xác và ứng tuyển nhanh hơn.{% endif %}
+            </div>
+        </div>
+        <a href="{% url 'accounts:onboarding' %}" class="btn btn-primary btn-sm text-nowrap">Hoàn thiện ngay</a>
+    </div>
+{% endif %}

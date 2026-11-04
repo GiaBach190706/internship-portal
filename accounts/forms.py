@@ -126,41 +126,54 @@ class RegistrationForm(UserCreationForm):
         return user
 
 
-class StudentProfileForm(SkillInputMixin, forms.ModelForm):
+PREFERENCE_FIELDS = (
+    'academic_year',
+    'preferred_job_type',
+    'preferred_work_mode',
+    'preferred_location',
+    'expected_salary',
+    'available_from',
+)
+
+PREFERENCE_WIDGETS = {
+    'preferred_location': forms.TextInput(attrs={
+        'data-suggest': static('portal/data/provinces.json'),
+        'autocomplete': 'off',
+        'placeholder': 'VD: Hà Nội, TP. Hồ Chí Minh...',
+    }),
+    'expected_salary': forms.NumberInput(attrs={
+        'step': 500000,
+        'min': 0,
+        'placeholder': 'VD: 4000000',
+    }),
+    'available_from': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+    'resume': forms.FileInput(),
+}
+
+PREFERENCE_HELP_TEXTS = {
+    'expected_salary': 'Để trống nếu bạn chưa có mong muốn cụ thể.',
+}
+
+
+def label_blank_choices(fields):
+    """Đổi lựa chọn trống "---------" của các ô chọn thành chữ dễ hiểu."""
+    blank_labels = {
+        'academic_year': 'Chọn năm học',
+        'preferred_job_type': 'Hình thức bất kỳ',
+        'preferred_work_mode': 'Chế độ bất kỳ',
+    }
+    for name, label in blank_labels.items():
+        if name in fields:
+            fields[name].choices = [('', label), *list(fields[name].choices)[1:]]
+
+
+class ResumeFieldMixin:
     MAX_RESUME_SIZE = 5 * 1024 * 1024
     ALLOWED_RESUME_SIGNATURES = {
         '.pdf': (b'%PDF-',),
         '.doc': (bytes.fromhex('D0CF11E0A1B11AE1'),),
-        '.docx': (b'PK\x03\x04',),
+        '.docx': (b'PK',),
     }
-
-    class Meta:
-        model = StudentProfile
-        fields = (
-            'full_name',
-            'school',
-            'field_of_study',
-            'interested_categories',
-            'skills',
-            'resume',
-        )
-        widgets = {
-            'resume': forms.FileInput(),
-        }
-
-    interested_categories = category_choice_field('Lĩnh vực muốn làm việc', INTERESTS_HELP)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['resume'].required = False
-        add_school_suggestions(self.fields)
-
-    def clean_interested_categories(self):
-        return validate_category_count(self.cleaned_data['interested_categories'])
-
-    def _save_m2m(self):
-        super()._save_m2m()
-        self.instance.skills.add(*self.new_skill_objects())
 
     def clean_resume(self):
         resume = self.cleaned_data.get('resume')
@@ -205,3 +218,65 @@ class StudentProfileForm(SkillInputMixin, forms.ModelForm):
                 )
 
         return resume
+
+
+class StudentProfileForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
+    class Meta:
+        model = StudentProfile
+        fields = (
+            'full_name',
+            'school',
+            'field_of_study',
+            'interested_categories',
+            'skills',
+            *PREFERENCE_FIELDS,
+            'resume',
+        )
+        widgets = PREFERENCE_WIDGETS
+        help_texts = PREFERENCE_HELP_TEXTS
+
+    interested_categories = category_choice_field('Lĩnh vực muốn làm việc', INTERESTS_HELP)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['resume'].required = False
+        add_school_suggestions(self.fields)
+        label_blank_choices(self.fields)
+
+    def clean_interested_categories(self):
+        return validate_category_count(self.cleaned_data['interested_categories'])
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        self.instance.skills.add(*self.new_skill_objects())
+
+
+class StudentPreferencesForm(forms.ModelForm):
+    """Bước 1 của onboarding sinh viên: mong muốn về công việc."""
+
+    class Meta:
+        model = StudentProfile
+        fields = PREFERENCE_FIELDS
+        widgets = PREFERENCE_WIDGETS
+        help_texts = PREFERENCE_HELP_TEXTS
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        label_blank_choices(self.fields)
+
+
+class StudentSkillsForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
+    """Bước 2 của onboarding sinh viên: kỹ năng và CV."""
+
+    class Meta:
+        model = StudentProfile
+        fields = ('skills', 'resume')
+        widgets = {'resume': forms.FileInput()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['resume'].required = False
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        self.instance.skills.add(*self.new_skill_objects())

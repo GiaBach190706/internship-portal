@@ -38,7 +38,7 @@ class RegistrationTests(TestCase):
             student_registration_data(),
         )
 
-        self.assertRedirects(response, reverse('accounts:login'))
+        self.assertRedirects(response, reverse('accounts:onboarding'))
         user = User.objects.get(username='student1')
         self.assertEqual(user.role, User.Role.STUDENT)
         self.assertEqual(user.student_profile.full_name, 'Nguyen Van A')
@@ -83,7 +83,7 @@ class RegistrationTests(TestCase):
             reverse('accounts:register'),
             student_registration_data(school='Trường Cao đẳng ABC', field_of_study='Ngành tự nhập'),
         )
-        self.assertRedirects(response, reverse('accounts:login'))
+        self.assertRedirects(response, reverse('accounts:onboarding'))
         profile = User.objects.get(username='student1').student_profile
         self.assertEqual(profile.school, 'Trường Cao đẳng ABC')
 
@@ -118,7 +118,7 @@ class RegistrationTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse('accounts:login'))
+        self.assertRedirects(response, reverse('accounts:onboarding'))
         user = User.objects.get(username='employer1')
         self.assertEqual(user.role, User.Role.EMPLOYER)
         self.assertEqual(user.company.name, 'Cong ty A')
@@ -492,3 +492,134 @@ class RoleAccessTests(TestCase):
             instance=self.student.student_profile,
         )
         self.assertTrue(form.is_valid(), form.errors)
+
+
+class OnboardingTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(
+            username='student',
+            password='Safe-password-2026',
+            role=User.Role.STUDENT,
+        )
+        self.profile = StudentProfile.objects.create(
+            user=self.student,
+            full_name='Sinh vien',
+            school='Dai hoc A',
+            field_of_study='Cong nghe thong tin',
+        )
+        self.employer = User.objects.create_user(
+            username='employer',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        self.company = Company.objects.create(employer=self.employer, name='Cong ty A')
+
+    def test_registration_logs_user_in_and_starts_onboarding(self):
+        response = self.client.post(
+            reverse('accounts:register'),
+            student_registration_data(username='new_student'),
+            follow=True,
+        )
+
+        self.assertEqual(response.wsgi_request.user.username, 'new_student')
+        self.assertContains(response, 'Mong muốn công việc')
+        self.assertContains(response, 'Bước 1/3')
+
+    def test_student_preferences_step_saves_and_moves_on(self):
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse('accounts:onboarding_step', args=[1]),
+            {
+                'academic_year': StudentProfile.AcademicYear.YEAR_3,
+                'preferred_job_type': 'internship',
+                'preferred_work_mode': 'hybrid',
+                'preferred_location': 'Hà Nội',
+                'expected_salary': '4000000',
+                'available_from': '2026-12-01',
+            },
+        )
+
+        self.assertRedirects(response, reverse('accounts:onboarding_step', args=[2]))
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.academic_year, 'year_3')
+        self.assertEqual(self.profile.preferred_work_mode, 'hybrid')
+        self.assertEqual(self.profile.expected_salary, 4_000_000)
+        self.assertEqual(str(self.profile.available_from), '2026-12-01')
+
+    def test_student_skills_step_adds_new_skills(self):
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse('accounts:onboarding_step', args=[2]),
+            {'skills': [], 'new_skills': 'Kỹ năng đàm phán'},
+        )
+
+        self.assertRedirects(response, reverse('accounts:onboarding_step', args=[3]))
+        self.assertTrue(self.profile.skills.filter(name='Kỹ năng đàm phán').exists())
+
+    def test_final_step_shows_completion_and_skip_links_work(self):
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('accounts:onboarding_step', args=[3]))
+
+        self.assertContains(response, 'Tuyệt vời, bạn đã sẵn sàng!')
+        self.assertContains(response, f'{self.profile.completion_percent()}%')
+        self.assertContains(response, reverse('jobs:job_list'))
+
+    def test_out_of_range_step_redirects_to_first_step(self):
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('accounts:onboarding_step', args=[9]))
+
+        self.assertRedirects(response, reverse('accounts:onboarding'))
+
+    def test_employer_onboarding_updates_company(self):
+        self.client.force_login(self.employer)
+        response = self.client.post(
+            reverse('accounts:onboarding'),
+            {
+                'description': 'Công ty công nghệ',
+                'website': 'https://example.com',
+                'company_size': Company.Size.UNDER_50,
+                'location': 'Đà Nẵng',
+                'address': '',
+            },
+        )
+
+        self.assertRedirects(response, reverse('accounts:onboarding_step', args=[2]))
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.location, 'Đà Nẵng')
+        self.assertEqual(self.company.company_size, Company.Size.UNDER_50)
+
+        done = self.client.get(reverse('accounts:onboarding_step', args=[2]))
+        self.assertContains(done, reverse('jobs:job_create'))
+
+    def test_admin_cannot_open_onboarding(self):
+        admin = User.objects.create_user(
+            username='admin_user',
+            password='Safe-password-2026',
+            role=User.Role.ADMIN,
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse('accounts:onboarding'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_completion_percent_counts_filled_items(self):
+        self.assertEqual(self.profile.completion_percent(), 38)  # 3/8 mục
+
+        self.profile.academic_year = StudentProfile.AcademicYear.YEAR_2
+        self.profile.preferred_location = 'Hà Nội'
+        self.profile.save()
+        self.profile.interested_categories.add(Category.objects.first())
+        self.assertEqual(self.profile.completion_percent(), 75)
+
+    def test_incomplete_profile_shows_banner_on_job_list(self):
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('jobs:job_list'))
+
+        self.assertContains(response, 'Hồ sơ của bạn mới hoàn thiện 38%')
+        self.assertContains(response, reverse('accounts:onboarding'))
+
+    def test_employer_dashboard_shows_company_completion(self):
+        self.client.force_login(self.employer)
+        response = self.client.get(reverse('jobs:employer_dashboard'))
+
+        self.assertContains(response, 'Hồ sơ của bạn mới hoàn thiện 14%')

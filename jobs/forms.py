@@ -2,6 +2,7 @@ import re
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.templatetags.static import static
 from django.utils import timezone
 
 from .models import Category, Company, Job, Skill, grouped_skill_choices
@@ -102,6 +103,20 @@ class CompanyForm(forms.ModelForm):
         f'Chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực chính của công ty.',
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['company_size'].choices = [
+            ('', 'Chọn quy mô'),
+            *Company.Size.choices,
+        ]
+        self.fields['website'].widget.attrs['placeholder'] = 'https://congty.vn'
+        self.fields['location'].widget.attrs.update({
+            'data-suggest': static('portal/data/provinces.json'),
+            'autocomplete': 'off',
+            'placeholder': 'VD: Hà Nội',
+        })
+        self.fields['address'].widget.attrs['placeholder'] = 'Số nhà, đường, phường/xã...'
+
     def clean_industries(self):
         return validate_category_count(self.cleaned_data['industries'])
 
@@ -117,6 +132,22 @@ class CompanyForm(forms.ModelForm):
         if image is None or image.format not in self.ALLOWED_LOGO_FORMATS:
             raise ValidationError('Logo chỉ nhận ảnh PNG, JPG hoặc WEBP.')
         return logo
+
+
+class CompanyOnboardingForm(CompanyForm):
+    """Bước onboarding của nhà tuyển dụng: bổ sung các thông tin còn thiếu khi đăng ký."""
+
+    industries = None
+
+    class Meta(CompanyForm.Meta):
+        fields = (
+            'logo',
+            'description',
+            'website',
+            'company_size',
+            'location',
+            'address',
+        )
 
 
 class JobForm(SkillInputMixin, forms.ModelForm):

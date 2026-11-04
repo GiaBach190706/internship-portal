@@ -34,6 +34,9 @@
                             <a class="nav-link{% if url_name == 'job_list' or url_name == 'job_detail' %} active{% endif %}" href="{% url 'jobs:job_list' %}"><i class="bi bi-search me-1"></i>Việc làm</a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link{% if url_name == 'saved_jobs' %} active{% endif %}" href="{% url 'jobs:saved_jobs' %}"><i class="bi bi-heart me-1"></i>Đã lưu <span class="badge rounded-pill text-bg-primary portal-nav-count" data-saved-count>{{ saved_job_ids|length }}</span></a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link{% if url_name == 'my_applications' %} active{% endif %}" href="{% url 'applications:my_applications' %}"><i class="bi bi-send me-1"></i>Đơn ứng tuyển</a>
                         </li>
                         <li class="nav-item">
@@ -85,6 +88,7 @@
                                 {% endif %}
                                 {% if user.role == "student" %}
                                     <li><a class="dropdown-item" href="{% url 'accounts:student_profile' %}"><i class="bi bi-person"></i>Hồ sơ của tôi</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'jobs:saved_jobs' %}"><i class="bi bi-heart"></i>Việc làm đã lưu</a></li>
                                     <li><a class="dropdown-item" href="{% url 'applications:my_applications' %}"><i class="bi bi-send"></i>Đơn ứng tuyển</a></li>
                                 {% elif user.role == "employer" %}
                                     <li><a class="dropdown-item" href="{% url 'company_edit' %}"><i class="bi bi-building"></i>Hồ sơ công ty</a></li>
@@ -155,6 +159,7 @@
                     <ul>
                         {% if user.is_authenticated and user.role == "student" %}
                             <li><a href="{% url 'jobs:job_list' %}">Tìm việc làm</a></li>
+                            <li><a href="{% url 'jobs:saved_jobs' %}">Việc làm đã lưu</a></li>
                             <li><a href="{% url 'applications:my_applications' %}">Đơn ứng tuyển của tôi</a></li>
                             <li><a href="{% url 'accounts:student_profile' %}">Cập nhật hồ sơ &amp; CV</a></li>
                         {% elif not user.is_authenticated %}

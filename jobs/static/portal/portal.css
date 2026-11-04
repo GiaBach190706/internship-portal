@@ -1928,3 +1928,70 @@ select.portal-input {
     flex-shrink: 0;
     padding-right: .35rem;
 }
+
+
+/* ---------- Nút lưu tin ♡ ---------- */
+.portal-save-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--portal-border);
+    background: #fff;
+    color: var(--portal-muted);
+    font-weight: 600;
+    font-size: .9rem;
+    text-decoration: none;
+    transition: color .15s, border-color .15s, background .15s;
+}
+
+.portal-save-btn.has-label {
+    width: auto;
+    height: auto;
+    padding: .55rem 1rem;
+    border-radius: 999px;
+}
+
+.portal-save-btn:hover {
+    color: #e11d48;
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.portal-save-btn .bi-heart-fill,
+.portal-save-btn.is-saved .bi-heart {
+    display: none;
+}
+
+.portal-save-btn.is-saved .bi-heart-fill {
+    display: inline-block;
+}
+
+.portal-save-btn.is-saved {
+    color: #e11d48;
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.portal-save-btn.is-popping .bi-heart-fill {
+    animation: portal-heart-pop .35s ease;
+}
+
+@keyframes portal-heart-pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+
+.portal-save-btn:disabled {
+    opacity: .7;
+}
+
+.portal-nav-count {
+    font-size: .7rem;
+    vertical-align: 1px;
+}

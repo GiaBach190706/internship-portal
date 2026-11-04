@@ -8,6 +8,7 @@
             </h3>
             <a href="{% url 'company_detail' job.company_id %}" class="portal-job-company portal-clamp-1 d-block mt-1">{{ job.company.name }}</a>
         </div>
+        <div class="flex-shrink-0">{% include "jobs/save_button.html" %}</div>
     </div>
 
     <div class="d-flex flex-wrap gap-2 mt-3">

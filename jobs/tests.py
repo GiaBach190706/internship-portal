@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from applications.models import Application
-from .models import Category, Company, Job, Skill
+from .models import Category, Company, Job, SavedJob, Skill
 
 User = get_user_model()
 
@@ -1094,3 +1094,121 @@ class SearchSuggestionTests(TestCase):
 
         self.assertContains(response, f'data-suggest="{reverse("jobs:search_suggestions")}"')
         self.assertContains(response, 'portal/data/provinces.json')
+
+
+class SavedJobTests(TestCase):
+    def setUp(self):
+        employer = User.objects.create_user(
+            username='employer',
+            password='Safe-password-2026',
+            role=User.Role.EMPLOYER,
+        )
+        company = Company.objects.create(employer=employer, name='Cong ty A')
+        self.job = Job.objects.create(
+            company=company,
+            title='Thuc tap Marketing',
+            description='Mo ta',
+            requirements='Yeu cau',
+            location='Ha Noi',
+            deadline=timezone.localdate() + timedelta(days=10),
+        )
+        self.closed_job = Job.objects.create(
+            company=company,
+            title='Tin da dong',
+            description='Mo ta',
+            requirements='Yeu cau',
+            location='Ha Noi',
+            deadline=timezone.localdate() - timedelta(days=1),
+        )
+        self.student = User.objects.create_user(
+            username='student',
+            password='Safe-password-2026',
+            role=User.Role.STUDENT,
+        )
+        self.employer = employer
+
+    def toggle(self, job, **extra):
+        return self.client.post(
+            reverse('jobs:toggle_saved_job', args=[job.pk]),
+            {'next': reverse('jobs:job_list')},
+            **extra,
+        )
+
+    def test_student_can_save_and_unsave_job(self):
+        self.client.force_login(self.student)
+
+        response = self.toggle(self.job)
+        self.assertRedirects(response, reverse('jobs:job_list'))
+        self.assertTrue(SavedJob.objects.filter(student=self.student, job=self.job).exists())
+
+        self.toggle(self.job)
+        self.assertFalse(SavedJob.objects.filter(student=self.student).exists())
+
+    def test_ajax_toggle_returns_state_and_count(self):
+        self.client.force_login(self.student)
+
+        response = self.toggle(self.job, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+
+        self.assertEqual(response.json(), {'saved': True, 'count': 1})
+
+    def test_cannot_save_closed_job_but_can_unsave_it(self):
+        self.client.force_login(self.student)
+        self.assertEqual(self.toggle(self.closed_job).status_code, 404)
+
+        SavedJob.objects.create(student=self.student, job=self.closed_job)
+        self.toggle(self.closed_job)
+        self.assertFalse(SavedJob.objects.filter(student=self.student).exists())
+
+    def test_toggle_requires_post_and_student_role(self):
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('jobs:toggle_saved_job', args=[self.job.pk]))
+        self.assertEqual(response.status_code, 405)
+
+        self.client.force_login(self.employer)
+        self.assertEqual(self.toggle(self.job).status_code, 403)
+        self.assertFalse(SavedJob.objects.exists())
+
+    def test_unsafe_next_url_is_ignored(self):
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse('jobs:toggle_saved_job', args=[self.job.pk]),
+            {'next': 'https://evil.example.com/'},
+        )
+
+        self.assertRedirects(response, reverse('jobs:saved_jobs'))
+
+    def test_saved_jobs_page_lists_saved_jobs_with_status(self):
+        SavedJob.objects.create(student=self.student, job=self.job)
+        SavedJob.objects.create(student=self.student, job=self.closed_job)
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse('jobs:saved_jobs'))
+
+        self.assertContains(response, 'Thuc tap Marketing')
+        self.assertContains(response, 'Tin da dong')
+        self.assertContains(response, 'Đã hết hạn')
+        self.assertNotContains(response, f'href="{reverse("jobs:job_detail", args=[self.closed_job.pk])}"')
+
+    def test_saved_jobs_page_is_only_for_students(self):
+        self.client.force_login(self.employer)
+        self.assertEqual(self.client.get(reverse('jobs:saved_jobs')).status_code, 403)
+
+    def test_job_list_marks_saved_jobs_and_shows_count(self):
+        SavedJob.objects.create(student=self.student, job=self.job)
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse('jobs:job_list'))
+
+        self.assertContains(response, 'portal-save-btn is-saved')
+        self.assertContains(response, 'data-saved-count>1<')
+
+    def test_guest_sees_login_link_and_employer_sees_no_save_button(self):
+        response = self.client.get(reverse('jobs:job_detail', args=[self.job.pk]))
+        self.assertContains(
+            response,
+            f"{reverse('accounts:login')}?next={reverse('jobs:job_detail', args=[self.job.pk])}",
+        )
+
+        self.client.force_login(self.employer)
+        response = self.client.get(reverse('jobs:job_detail', args=[self.job.pk]))
+        self.assertNotContains(response, 'portal-save-btn')

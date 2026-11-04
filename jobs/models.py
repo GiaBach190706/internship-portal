@@ -233,3 +233,36 @@ class Job(models.Model):
         if high:
             return f'Tới {format_million(high)} triệu'
         return 'Thỏa thuận'
+
+
+class SavedJob(models.Model):
+    """Tin tuyển dụng sinh viên đã lưu (♡) để xem lại sau."""
+
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='saved_jobs',
+        limit_choices_to={'role': User.Role.STUDENT},
+        verbose_name='sinh viên',
+    )
+    job = models.ForeignKey(
+        Job,
+        on_delete=models.CASCADE,
+        related_name='saved_by',
+        verbose_name='tin tuyển dụng',
+    )
+    created_at = models.DateTimeField('ngày lưu', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        verbose_name = 'việc làm đã lưu'
+        verbose_name_plural = 'việc làm đã lưu'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'job'],
+                name='unique_saved_job_per_student',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.student} - {self.job}'

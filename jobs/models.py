@@ -1,7 +1,9 @@
 import uuid
 
 from django.db import models
-from accounts.models import User
+from accounts.models import User, completion_percent
+
+from .choices import JobType, WorkMode
 
 
 def company_logo_upload_to(instance, filename):
@@ -125,6 +127,20 @@ class Company(models.Model):
     def __str__(self):
         return self.name
 
+    def completion_items(self):
+        return [
+            ('Tên công ty', bool(self.name)),
+            ('Logo', bool(self.logo)),
+            ('Lĩnh vực hoạt động', self.industries.exists()),
+            ('Giới thiệu công ty', bool(self.description)),
+            ('Website', bool(self.website)),
+            ('Địa điểm', bool(self.location or self.address)),
+            ('Quy mô', bool(self.company_size)),
+        ]
+
+    def completion_percent(self):
+        return completion_percent(self.completion_items())
+
     def save(self, *args, **kwargs):
         previous_logo = None
         if self.pk:
@@ -141,15 +157,8 @@ class Company(models.Model):
 
 
 class Job(models.Model):
-    class JobType(models.TextChoices):
-        INTERNSHIP = 'internship', 'Thực tập'
-        PART_TIME = 'part_time', 'Bán thời gian'
-        FULL_TIME = 'full_time', 'Toàn thời gian'
-
-    class WorkMode(models.TextChoices):
-        ONSITE = 'onsite', 'Tại văn phòng'
-        REMOTE = 'remote', 'Từ xa'
-        HYBRID = 'hybrid', 'Kết hợp'
+    JobType = JobType
+    WorkMode = WorkMode
 
     company = models.ForeignKey(
         Company,

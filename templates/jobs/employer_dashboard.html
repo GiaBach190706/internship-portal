@@ -11,6 +11,8 @@
         <a href="{% url 'jobs:job_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Thêm tin tuyển dụng</a>
     </div>
 
+    {% include "accounts/completion_banner.html" with extra_class="mb-4" %}
+
     {% if jobs %}
         <div class="portal-card overflow-hidden">
             <div class="table-responsive">

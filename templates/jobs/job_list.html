@@ -39,6 +39,7 @@
 </section>
 
 <div class="container portal-overlap pb-4">
+    {% if user.role == "student" %}{% include "accounts/completion_banner.html" with extra_class="mb-4" %}{% endif %}
     <div class="row g-4">
         <aside class="col-lg-3">
             <button class="btn btn-soft w-100 d-lg-none mb-3" type="button" data-bs-toggle="collapse"

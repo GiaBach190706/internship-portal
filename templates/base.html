@@ -74,6 +74,15 @@
                                 </span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                {% if profile_completion and profile_completion < 100 %}
+                                    <li>
+                                        <a class="dropdown-item d-flex align-items-center" href="{% url 'accounts:onboarding' %}">
+                                            <i class="bi bi-person-check"></i>Hoàn thiện hồ sơ
+                                            <span class="badge rounded-pill text-bg-primary ms-auto">{{ profile_completion }}%</span>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                {% endif %}
                                 {% if user.role == "student" %}
                                     <li><a class="dropdown-item" href="{% url 'accounts:student_profile' %}"><i class="bi bi-person"></i>Hồ sơ của tôi</a></li>
                                     <li><a class="dropdown-item" href="{% url 'applications:my_applications' %}"><i class="bi bi-send"></i>Đơn ứng tuyển</a></li>

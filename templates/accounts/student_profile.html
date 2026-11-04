@@ -23,17 +23,19 @@
                 </section>
 
                 <section class="portal-card portal-content-block">
-                    <h2>Mức độ hoàn thiện</h2>
-                    {% with skill_list=profile.skills.all %}
+                    <div class="d-flex justify-content-between align-items-baseline mb-2">
+                        <h2 class="mb-0">Mức độ hoàn thiện</h2>
+                        <span class="fw-bold text-primary">{{ completion_percent }}%</span>
+                    </div>
+                    <div class="progress portal-progress mb-3" role="progressbar" aria-label="Mức độ hoàn thiện hồ sơ"
+                         aria-valuenow="{{ completion_percent }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: {{ completion_percent }}%"></div>
+                    </div>
                     <ul class="portal-checklist">
-                        <li class="{% if profile.full_name %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Họ tên</li>
-                        <li class="{% if profile.school %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Trường</li>
-                        <li class="{% if profile.field_of_study %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Ngành học</li>
-                        <li class="{% if skill_list %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Kỹ năng</li>
-                        <li class="{% if profile.interested_categories.exists %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>Lĩnh vực muốn làm việc</li>
-                        <li class="{% if profile.resume %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>CV (bắt buộc để ứng tuyển)</li>
+                        {% for label, done in completion_items %}
+                            <li class="{% if done %}is-done{% endif %}"><i class="bi bi-check-circle-fill"></i>{{ label }}</li>
+                        {% endfor %}
                     </ul>
-                    {% endwith %}
                     {% if not profile.resume %}
                         <div class="portal-callout portal-callout-warning mt-3 small">
                             <i class="bi bi-exclamation-triangle-fill"></i>
@@ -81,6 +83,18 @@
                     {% include "accounts/category_picker.html" with field=form.interested_categories %}
                     {% include "accounts/form_field.html" with field=form.skills %}
                     {% include "accounts/form_field.html" with field=form.new_skills %}
+                </fieldset>
+
+                <fieldset class="portal-form-section">
+                    <legend>Mong muốn công việc</legend>
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.academic_year %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.available_from %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.preferred_job_type %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.preferred_work_mode %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.preferred_location %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.expected_salary %}</div>
+                    </div>
                 </fieldset>
 
                 <fieldset class="portal-form-section">

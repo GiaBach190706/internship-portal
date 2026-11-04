@@ -947,7 +947,6 @@ select.portal-input {
 /* ---------- Hero tìm việc ---------- */
 .portal-hero {
     position: relative;
-    overflow: hidden;
     color: #fff;
     padding: 3rem 0 4.5rem;
     background:
@@ -975,7 +974,7 @@ select.portal-input {
 
 .portal-search {
     position: relative;
-    z-index: 1;
+    z-index: 10;
     display: flex;
     align-items: center;
     gap: .25rem;
@@ -1012,6 +1011,40 @@ select.portal-input {
 .portal-search .btn {
     padding: .7rem 1.6rem;
     flex-shrink: 0;
+}
+
+/* Ô gợi ý nằm trong thanh tìm kiếm */
+.portal-search-field {
+    position: relative;
+}
+
+.portal-search-field .portal-suggest {
+    flex: 1;
+    min-width: 0;
+    position: static;
+}
+
+.portal-search-field .portal-suggest input {
+    padding-right: 2.2rem;
+}
+
+.portal-search-field .portal-suggest-toggle {
+    top: 50%;
+    bottom: auto;
+    right: .5rem;
+    height: 32px;
+    transform: translateY(-50%);
+}
+
+.portal-search-field .portal-suggest-menu {
+    top: calc(100% + .7rem);
+    color: var(--portal-ink);
+    text-align: left;
+}
+
+/* Ẩn nút xóa mặc định của ô search để không chồng lên mũi tên */
+.portal-search-field input::-webkit-search-cancel-button {
+    display: none;
 }
 
 @media (max-width: 767.98px) {
@@ -1889,4 +1922,9 @@ select.portal-input {
     .portal-completion-banner .btn {
         width: 100%;
     }
+}
+
+.portal-suggest-menu .portal-tags-option > small {
+    flex-shrink: 0;
+    padding-right: .35rem;
 }

@@ -1,8 +1,13 @@
+import json
+import unicodedata
 from datetime import timedelta
+from functools import lru_cache
 
 from django.contrib import messages
+from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -11,7 +16,7 @@ from accounts.decorators import role_required
 from accounts.models import StudentProfile, User
 
 from .forms import CompanyForm, JobForm
-from .models import Category, Company, Job, grouped_skill_choices
+from .models import Category, Company, Job, Skill, grouped_skill_choices
 
 SALARY_FILTERS = (
     ('3', 'Từ 3 triệu'),
@@ -19,6 +24,73 @@ SALARY_FILTERS = (
     ('10', 'Từ 10 triệu'),
     ('15', 'Từ 15 triệu'),
 )
+
+
+# Cách gõ tắt / không dấu phổ biến cho các thành phố lớn.
+LOCATION_ALIASES = {
+    'hn': 'Hà Nội',
+    'hcm': 'TP. Hồ Chí Minh',
+    'tphcm': 'TP. Hồ Chí Minh',
+    'tp hcm': 'TP. Hồ Chí Minh',
+    'sai gon': 'TP. Hồ Chí Minh',
+    'saigon': 'TP. Hồ Chí Minh',
+    'sg': 'TP. Hồ Chí Minh',
+    'dn': 'Đà Nẵng',
+    'hp': 'Hải Phòng',
+    'ct': 'Cần Thơ',
+}
+
+
+def normalize_text(text):
+    """Chữ thường, bỏ dấu tiếng Việt và dấu câu: 'TP. Hồ Chí Minh' -> 'tp ho chi minh'."""
+    text = unicodedata.normalize('NFD', text.lower().replace('đ', 'd'))
+    text = ''.join(char for char in text if not unicodedata.combining(char))
+    return ' '.join(''.join(char if char.isalnum() else ' ' for char in text).split())
+
+
+@lru_cache(maxsize=1)
+def province_names():
+    path = finders.find('portal/data/provinces.json')
+    if not path:
+        return ()
+    with open(path, encoding='utf-8') as file:
+        return tuple(row[0] for row in json.load(file))
+
+
+def resolve_location(location):
+    """Đổi địa điểm gõ không dấu / viết tắt ("ha noi", "hcm") thành tên tỉnh/thành chuẩn."""
+    key = normalize_text(location)
+    if not key:
+        return location
+    if key in LOCATION_ALIASES:
+        return LOCATION_ALIASES[key]
+    for name in province_names():
+        name_key = normalize_text(name)
+        if key in (name_key, name_key.removeprefix('tp ')):
+            return name
+    return location
+
+
+def search_suggestions(request):
+    """Gợi ý cho ô từ khóa: vị trí đang tuyển, ngành nghề, kỹ năng và công ty."""
+    jobs = open_jobs()
+    rows = []
+    seen = set()
+
+    def add(label, kind):
+        if label and label.casefold() not in seen:
+            seen.add(label.casefold())
+            rows.append([label, kind])
+
+    for title in jobs.order_by('title').values_list('title', flat=True).distinct():
+        add(title, 'Vị trí')
+    for name in Category.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
+        add(name, 'Ngành nghề')
+    for name in Skill.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
+        add(name, 'Kỹ năng')
+    for name in Company.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
+        add(name, 'Công ty')
+    return JsonResponse(rows, safe=False, json_dumps_params={'ensure_ascii': False})
 
 
 def open_jobs():
@@ -83,7 +155,11 @@ def job_list(request):
     if work_mode in Job.WorkMode.values:
         jobs = jobs.filter(work_mode=work_mode)
     if location:
-        jobs = jobs.filter(location__icontains=location)
+        # Khớp cả chữ người dùng gõ lẫn tên chuẩn, vì địa điểm do nhà tuyển dụng tự nhập.
+        typed_location, location = location, resolve_location(location)
+        jobs = jobs.filter(
+            Q(location__icontains=typed_location) | Q(location__icontains=location),
+        )
     if skill_id.isdigit():
         jobs = jobs.filter(skills__id=int(skill_id))
     if salary in dict(SALARY_FILTERS):
@@ -101,6 +177,8 @@ def job_list(request):
             | Q(requirements__icontains=search_query)
             | Q(location__icontains=search_query)
             | Q(company__name__icontains=search_query)
+            | Q(category__name__icontains=search_query)
+            | Q(skills__name__icontains=search_query)
         )
 
     if ordering == 'deadline':

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Danh sách việc làm{% endblock %}
 
@@ -14,11 +15,13 @@
             <label class="portal-search-field" for="id_q">
                 <i class="bi bi-search"></i>
                 <input type="search" name="q" id="id_q" value="{{ search_query }}" form="job-filter"
+                       data-suggest="{% url 'jobs:search_suggestions' %}" data-suggest-empty="Không có gợi ý phù hợp. Bấm Tìm kiếm để tìm theo từ khóa này." autocomplete="off"
                        placeholder="Vị trí, kỹ năng, tên công ty..." aria-label="Từ khóa">
             </label>
             <label class="portal-search-field" for="id_location">
                 <i class="bi bi-geo-alt"></i>
                 <input type="search" name="location" id="id_location" value="{{ selected_location }}" form="job-filter"
+                       data-suggest="{% static 'portal/data/provinces.json' %}" data-suggest-empty="Không có tỉnh/thành phù hợp." autocomplete="off"
                        placeholder="Địa điểm (VD: Hà Nội)" aria-label="Địa điểm">
             </label>
             <button type="submit" class="btn btn-primary" form="job-filter">

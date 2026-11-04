@@ -1278,9 +1278,9 @@ class JobMatchingTests(TestCase):
 
         result = self.score(job)
 
-        # Đủ 3 kỹ năng (35) + lĩnh vực 20 + ngành 10 + địa điểm 15 + hình thức 10
-        # + lương 4tr so với 5tr mong muốn (2.5) + chế độ kết hợp (2.5) = 95
-        self.assertEqual(result.percent, 95)
+        # Đủ 3 kỹ năng (25) + lĩnh vực 20 + ngành 10 + địa điểm 15 + hình thức 10
+        # + lương 4tr so với 5tr mong muốn (7.5) + chế độ kết hợp (2.5) = 90
+        self.assertEqual(result.percent, 90)
         self.assertEqual(result.level, 'high')
         self.assertEqual(result.label, 'Rất phù hợp')
 
@@ -1300,8 +1300,8 @@ class JobMatchingTests(TestCase):
 
         result = self.score(job)
 
-        # Kỹ năng 35*1/3 + địa điểm 15 + hình thức 10 + lương 5 + chế độ 5, trên tổng 70
-        self.assertEqual(result.percent, round(100 * (35 / 3 + 35) / 70))
+        # Kỹ năng 25*1/3 + địa điểm 15 + hình thức 10 + lương 15 + chế độ 5, trên tổng 70
+        self.assertEqual(result.percent, round(100 * (25 / 3 + 45) / 70))
         self.assertIsNone(result.reasons[0].ok)
 
     def test_skills_mentioned_in_description_count_when_job_has_no_tags(self):

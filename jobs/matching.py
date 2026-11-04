@@ -14,12 +14,12 @@ from .locations import normalize_text, resolve_location
 from .models import format_million
 
 WEIGHTS = {
-    'skills': 35,
+    'skills': 25,
     'category': 20,
     'major': 10,
     'location': 15,
     'job_type': 10,
-    'salary': 5,
+    'salary': 15,
     'work_mode': 5,
 }
 

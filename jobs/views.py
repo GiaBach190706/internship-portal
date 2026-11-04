@@ -9,6 +9,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -16,7 +17,7 @@ from accounts.decorators import role_required
 from accounts.models import StudentProfile, User
 
 from .forms import CompanyForm, JobForm
-from .models import Category, Company, Job, Skill, grouped_skill_choices
+from .models import Category, Company, Job, SavedJob, Skill, grouped_skill_choices
 
 SALARY_FILTERS = (
     ('3', 'Từ 3 triệu'),
@@ -354,3 +355,54 @@ def job_delete(request, pk):
         return redirect('jobs:employer_dashboard')
 
     return render(request, 'jobs/job_confirm_delete.html', {'job': job})
+
+
+@role_required(User.Role.STUDENT)
+@require_POST
+def toggle_saved_job(request, pk):
+    saved = SavedJob.objects.filter(student=request.user, job_id=pk)
+    if saved.exists():
+        saved.delete()
+        is_saved = False
+    else:
+        # Chỉ lưu được tin đang mở; tin đã đóng thì vẫn bỏ lưu được (nhánh trên).
+        job = get_object_or_404(open_jobs(), pk=pk)
+        SavedJob.objects.get_or_create(student=request.user, job=job)
+        is_saved = True
+
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({
+            'saved': is_saved,
+            'count': SavedJob.objects.filter(student=request.user).count(),
+        })
+
+    messages.success(
+        request,
+        'Đã lưu việc làm.' if is_saved else 'Đã bỏ lưu việc làm.',
+    )
+    next_url = request.POST.get('next', '')
+    if url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(next_url)
+    return redirect('jobs:saved_jobs')
+
+
+@role_required(User.Role.STUDENT)
+def saved_jobs(request):
+    saved = (
+        SavedJob.objects.filter(student=request.user)
+        .select_related('job__company', 'job__category')
+    )
+    page_obj = Paginator(saved, 10).get_page(request.GET.get('page'))
+    return render(
+        request,
+        'jobs/saved_jobs.html',
+        {
+            'saved_items': page_obj.object_list,
+            'page_obj': page_obj,
+            'today': timezone.localdate(),
+        },
+    )

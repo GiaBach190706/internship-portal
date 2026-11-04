@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Việc làm đã lưu{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Việc làm đã lưu</h1>
+            <p class="portal-muted mb-0">Bạn đang lưu <strong class="text-primary" data-saved-count>{{ page_obj.paginator.count }}</strong> việc làm. Bấm <i class="bi bi-heart-fill text-danger"></i> để bỏ lưu.</p>
+        </div>
+        <a href="{% url 'jobs:job_list' %}" class="btn btn-soft"><i class="bi bi-search me-1"></i>Tìm thêm việc làm</a>
+    </div>
+
+    {% if saved_items %}
+        <section class="portal-card overflow-hidden" data-saved-list>
+            {% for item in saved_items %}
+                {% with job=item.job %}
+                    <div class="portal-job-row" data-saved-item>
+                        <a href="{% url 'company_detail' job.company_id %}" class="portal-logo d-none d-sm-grid" aria-hidden="true" tabindex="-1">{% include "jobs/logo_inner.html" with company=job.company %}</a>
+                        <div class="flex-grow-1" style="min-width:0">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                {% if not job.is_active %}
+                                    <span class="portal-status portal-status-hidden">Đã ngừng tuyển</span>
+                                {% elif job.deadline < today %}
+                                    <span class="portal-status portal-status-expired">Đã hết hạn</span>
+                                {% endif %}
+                                {% if job.is_active and job.deadline >= today %}
+                                    <a href="{% url 'jobs:job_detail' job.pk %}" class="fw-bold text-body portal-clamp-1">{{ job.title }}</a>
+                                {% else %}
+                                    <span class="fw-bold portal-muted portal-clamp-1">{{ job.title }}</span>
+                                {% endif %}
+                            </div>
+                            <a href="{% url 'company_detail' job.company_id %}" class="small portal-muted portal-clamp-1">{{ job.company.name }}</a>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                <span class="portal-tag portal-tag-success"><i class="bi bi-cash-coin"></i>{{ job.salary_display }}</span>
+                                <span class="portal-tag"><i class="bi bi-geo-alt"></i>{{ job.location }}</span>
+                                <span class="portal-tag portal-tag-primary">{{ job.get_job_type_display }}</span>
+                                <span class="portal-tag"><i class="bi bi-calendar-event"></i>Hạn nộp {{ job.deadline|date:"d/m/Y" }}</span>
+                            </div>
+                            <small class="portal-muted d-block mt-2">Đã lưu ngày {{ item.created_at|date:"d/m/Y" }}</small>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row align-items-end align-items-sm-center gap-2 flex-shrink-0">
+                            {% if job.is_active and job.deadline >= today %}
+                                <a href="{% url 'jobs:job_detail' job.pk %}" class="btn btn-sm btn-outline-primary text-nowrap">Xem &amp; ứng tuyển</a>
+                            {% endif %}
+                            {% include "jobs/save_button.html" with remove_on_unsave=True %}
+                        </div>
+                    </div>
+                {% endwith %}
+            {% endfor %}
+        </section>
+
+        {% if page_obj.has_other_pages %}
+            <nav class="mt-4" aria-label="Phân trang">
+                <ul class="pagination portal-pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Trang trước"><i class="bi bi-chevron-left"></i></a></li>
+                    {% endif %}
+                    <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Trang sau"><i class="bi bi-chevron-right"></i></a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        {% endif %}
+    {% endif %}
+
+    <div class="portal-card portal-empty"{% if saved_items %} hidden{% endif %} data-saved-empty>
+        <div class="portal-empty-icon"><i class="bi bi-heart"></i></div>
+        <h2 class="h5">Bạn chưa lưu việc làm nào.</h2>
+        <p class="portal-muted">Bấm biểu tượng <i class="bi bi-heart"></i> trên tin tuyển dụng để lưu lại và xem sau.</p>
+        <a href="{% url 'jobs:job_list' %}" class="btn btn-primary">Khám phá việc làm</a>
+    </div>
+{% endblock %}

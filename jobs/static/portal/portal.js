@@ -463,6 +463,60 @@
         });
     }
 
+    // Nút ♡ lưu tin: gửi bằng fetch để không tải lại trang; không có JS thì form vẫn gửi bình thường.
+    function setupSaveButtons() {
+        document.addEventListener('submit', function (event) {
+            var form = event.target.closest ? event.target.closest('form[data-save-job]') : null;
+            if (!form || !window.fetch) { return; }
+            event.preventDefault();
+            var button = form.querySelector('button');
+            if (button.disabled) { return; }
+            button.disabled = true;
+
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            }).then(function (response) {
+                if (!response.ok) { throw new Error(response.status); }
+                return response.json();
+            }).then(function (data) {
+                var jobId = form.getAttribute('data-save-job');
+                document.querySelectorAll('form[data-save-job="' + jobId + '"]').forEach(function (other) {
+                    var otherButton = other.querySelector('button');
+                    otherButton.classList.toggle('is-saved', data.saved);
+                    otherButton.setAttribute('aria-pressed', data.saved ? 'true' : 'false');
+                    otherButton.title = data.saved ? 'Bỏ lưu tin' : 'Lưu tin';
+                    var text = otherButton.querySelector('[data-save-text]');
+                    if (text) { text.textContent = data.saved ? 'Đã lưu' : 'Lưu tin'; }
+                    if (data.saved) {
+                        otherButton.classList.remove('is-popping');
+                        void otherButton.offsetWidth;
+                        otherButton.classList.add('is-popping');
+                    }
+                });
+                document.querySelectorAll('[data-saved-count]').forEach(function (counter) {
+                    counter.textContent = data.count;
+                });
+                if (!data.saved && form.hasAttribute('data-remove-on-unsave')) {
+                    var row = form.closest('[data-saved-item]');
+                    if (row) { row.remove(); }
+                    var list = document.querySelector('[data-saved-list]');
+                    if (list && !list.querySelector('[data-saved-item]')) {
+                        list.remove();
+                        var empty = document.querySelector('[data-saved-empty]');
+                        if (empty) { empty.hidden = false; }
+                    }
+                }
+            }).catch(function () {
+                form.submit();
+            }).finally(function () {
+                button.disabled = false;
+            });
+        });
+    }
+
     // Giới hạn số lựa chọn (VD: tối đa 3 lĩnh vực) và hiển thị số đã chọn.
     function setupCheckLimits() {
         document.querySelectorAll('[data-max-checked]').forEach(function (group) {
@@ -524,5 +578,6 @@
         setupSuggestInputs();
         setupCheckLimits();
         setupJobBadges();
+        setupSaveButtons();
     });
 })();

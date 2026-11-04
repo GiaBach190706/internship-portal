@@ -54,6 +54,7 @@
                                     <small class="portal-muted d-block">Hạn nộp</small>
                                     <strong class="small">{{ job.deadline|date:"d/m/Y" }}</strong>
                                 </div>
+                                <div class="flex-shrink-0">{% include "jobs/save_button.html" %}</div>
                             </div>
                         {% endfor %}
                     </div>

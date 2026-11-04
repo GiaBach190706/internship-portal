@@ -29,6 +29,7 @@ ROLE_NEXT_VIEWS = {
         'jobs:job_list',
         'jobs:job_detail',
         'applications:my_applications',
+        'jobs:saved_jobs',
         'accounts:onboarding',
         'accounts:onboarding_step',
     },

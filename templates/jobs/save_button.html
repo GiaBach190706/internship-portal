@@ -1,0 +1,20 @@
+{% comment %}Nút ♡ lưu tin. Tham số: job; with_label=True để hiện chữ; remove_on_unsave=True trên trang "Đã lưu".{% endcomment %}
+{% if not user.is_authenticated %}
+    <a href="{% url 'accounts:login' %}?next={% url 'jobs:job_detail' job.pk %}" class="portal-save-btn{% if with_label %} has-label{% endif %}" title="Đăng nhập để lưu tin">
+        <i class="bi bi-heart"></i>{% if with_label %}<span>Lưu tin</span>{% endif %}
+    </a>
+{% elif user.role == "student" %}
+    <form method="post" action="{% url 'jobs:toggle_saved_job' job.pk %}" class="d-inline-flex" data-save-job="{{ job.pk }}"{% if remove_on_unsave %} data-remove-on-unsave{% endif %}>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% if job.pk in saved_job_ids %}
+            <button type="submit" class="portal-save-btn is-saved{% if with_label %} has-label{% endif %}" aria-pressed="true" title="Bỏ lưu tin">
+                <i class="bi bi-heart"></i><i class="bi bi-heart-fill"></i>{% if with_label %}<span data-save-text>Đã lưu</span>{% endif %}
+            </button>
+        {% else %}
+            <button type="submit" class="portal-save-btn{% if with_label %} has-label{% endif %}" aria-pressed="false" title="Lưu tin">
+                <i class="bi bi-heart"></i><i class="bi bi-heart-fill"></i>{% if with_label %}<span data-save-text>Lưu tin</span>{% endif %}
+            </button>
+        {% endif %}
+    </form>
+{% endif %}

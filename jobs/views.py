@@ -123,6 +123,10 @@ def home_page(request):
                 'industries',
             ).order_by('-open_job_count', 'name')[:6],
             'categories': Category.objects.all(),
+            'skill_groups': grouped_skill_choices(),
+            'job_types': Job.JobType.choices,
+            'work_modes': Job.WorkMode.choices,
+            'salary_filters': SALARY_FILTERS,
         },
     )
 

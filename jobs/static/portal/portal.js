@@ -517,6 +517,20 @@
         });
     }
 
+    // Form tìm kiếm (GET) không gửi các ô để trống, để URL kết quả gọn: /jobs/?category=marketing
+    function setupCleanGetForms() {
+        document.querySelectorAll('form#home-search').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                Array.prototype.forEach.call(form.elements, function (field) {
+                    if (field.name && !field.value) { field.disabled = true; }
+                });
+                setTimeout(function () {
+                    Array.prototype.forEach.call(form.elements, function (field) { field.disabled = false; });
+                }, 0);
+            });
+        });
+    }
+
     // Giới hạn số lựa chọn (VD: tối đa 3 lĩnh vực) và hiển thị số đã chọn.
     function setupCheckLimits() {
         document.querySelectorAll('[data-max-checked]').forEach(function (group) {
@@ -579,5 +593,6 @@
         setupCheckLimits();
         setupJobBadges();
         setupSaveButtons();
+        setupCleanGetForms();
     });
 })();

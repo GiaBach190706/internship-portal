@@ -2042,3 +2042,61 @@ select.portal-input {
 .portal-match-reasons .is-partial i { color: #d97706; }
 .portal-match-reasons .is-miss i { color: #cbd5e1; }
 .portal-match-reasons .is-miss { color: var(--portal-muted); }
+
+
+/* ---------- Bộ lọc nhanh trên trang chủ ---------- */
+.portal-home-filters {
+    position: relative;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: auto repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: .5rem;
+}
+
+.portal-home-filters-title {
+    color: rgba(255, 255, 255, .9);
+    font-weight: 600;
+    font-size: .9rem;
+    white-space: nowrap;
+}
+
+.portal-home-filters .form-select {
+    border: 0;
+    border-radius: 999px;
+    padding: .5rem 2rem .5rem .9rem;
+    font-size: .88rem;
+    color: var(--portal-ink);
+    background-color: rgba(255, 255, 255, .95);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .15);
+    cursor: pointer;
+}
+
+.portal-home-filters .form-select:focus {
+    box-shadow: 0 0 0 .2rem rgba(255, 255, 255, .5);
+}
+
+@media (max-width: 991.98px) {
+    .portal-home-filters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .portal-home-filters-title {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .portal-home-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.portal-home-filters .form-select {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Thẻ trắng nằm trong hero (nền xanh, chữ trắng) cần lấy lại màu chữ tối */
+.portal-hero .portal-home-menu {
+    color: var(--portal-ink);
+}

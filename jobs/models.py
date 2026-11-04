@@ -65,6 +65,33 @@ class Skill(models.Model):
         return self.name
 
 
+G = Skill.Group
+
+# Lĩnh vực (slug) -> các nhóm kỹ năng nên gợi ý trước khi chọn lĩnh vực đó.
+CATEGORY_SKILL_GROUPS = {
+    'cong-nghe-thong-tin': [G.IT],
+    'marketing': [G.MARKETING, G.DESIGN],
+    'kinh-doanh': [G.SALES, G.MARKETING],
+    'cham-soc-khach-hang': [G.SALES, G.SERVICE],
+    'ke-toan': [G.FINANCE, G.OFFICE],
+    'tai-chinh-ngan-hang': [G.FINANCE, G.OFFICE],
+    'thiet-ke': [G.DESIGN],
+    'truyen-thong-bao-chi': [G.MARKETING, G.DESIGN],
+    'nhan-su-hanh-chinh': [G.HR, G.OFFICE],
+    'luat-phap-ly': [G.HR, G.OFFICE],
+    'logistics-xuat-nhap-khau': [G.OPERATIONS, G.LANGUAGE],
+    'san-xuat-ky-thuat': [G.OPERATIONS],
+    'xay-dung-kien-truc': [G.DESIGN, G.OPERATIONS],
+    'du-lich-nha-hang-khach-san': [G.SERVICE, G.LANGUAGE, G.SALES],
+    'giao-duc-dao-tao': [G.SERVICE, G.LANGUAGE],
+    'y-te-duoc': [G.SERVICE],
+    'ngon-ngu-bien-phien-dich': [G.LANGUAGE],
+}
+
+# Nhóm kỹ năng dùng được cho hầu hết công việc, gợi ý sau nhóm theo lĩnh vực.
+COMMON_SKILL_GROUPS = [G.SOFT, G.LANGUAGE, G.OFFICE]
+
+
 def grouped_skill_choices(skills=None):
     """Danh sách lựa chọn kỹ năng dạng [(tên nhóm, [(id, tên), ...]), ...] theo thứ tự nhóm."""
     skills = Skill.objects.all() if skills is None else skills

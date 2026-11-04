@@ -1399,3 +1399,43 @@ class HomeQuickFilterTests(TestCase):
                 self.assertContains(response, f'name="{name}" form="home-search"')
         self.assertContains(response, 'value="marketing"')
         self.assertContains(response, 'Từ 5 triệu')
+
+
+class SkillSuggestionByCategoryTests(TestCase):
+    def test_every_category_has_suggested_skill_groups(self):
+        from .models import CATEGORY_SKILL_GROUPS
+
+        missing = set(Category.objects.values_list('slug', flat=True)) - set(CATEGORY_SKILL_GROUPS)
+        self.assertEqual(missing, set())
+
+    def test_skill_inputs_carry_category_hints(self):
+        import json
+
+        from accounts.forms import StudentProfileForm, StudentSkillsForm
+        from accounts.models import StudentProfile
+
+        from .forms import JobForm
+
+        it = Category.objects.get(slug='cong-nghe-thong-tin')
+        student = User.objects.create_user(
+            username='student',
+            password='Safe-password-2026',
+            role=User.Role.STUDENT,
+        )
+        profile = StudentProfile.objects.create(
+            user=student,
+            full_name='Sinh vien',
+            school='Dai hoc A',
+            field_of_study='CNTT',
+        )
+        profile.interested_categories.add(it)
+
+        attrs = StudentProfileForm(instance=profile).fields['skills'].widget.attrs
+        self.assertEqual(attrs['data-category-field'], 'interested_categories')
+        self.assertEqual(json.loads(attrs['data-category-groups'])[str(it.pk)], ['Công nghệ thông tin'])
+        self.assertIn('Kỹ năng mềm', json.loads(attrs['data-common-groups']))
+
+        onboarding = StudentSkillsForm(instance=profile).fields['skills'].widget.attrs
+        self.assertEqual(json.loads(onboarding['data-category-selected']), [str(it.pk)])
+
+        self.assertEqual(JobForm().fields['skills'].widget.attrs['data-category-field'], 'category')

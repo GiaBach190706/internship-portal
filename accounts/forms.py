@@ -221,6 +221,8 @@ class ResumeFieldMixin:
 
 
 class StudentProfileForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
+    skill_category_field = 'interested_categories'
+
     class Meta:
         model = StudentProfile
         fields = (
@@ -276,6 +278,11 @@ class StudentSkillsForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['resume'].required = False
+
+    def saved_skill_categories(self):
+        if not self.instance.pk:
+            return []
+        return list(self.instance.interested_categories.values_list('pk', flat=True))
 
     def _save_m2m(self):
         super()._save_m2m()

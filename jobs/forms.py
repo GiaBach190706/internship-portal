@@ -1,3 +1,4 @@
+import json
 import re
 
 from django import forms
@@ -5,7 +6,15 @@ from django.core.exceptions import ValidationError
 from django.templatetags.static import static
 from django.utils import timezone
 
-from .models import Category, Company, Job, Skill, grouped_skill_choices
+from .models import (
+    CATEGORY_SKILL_GROUPS,
+    COMMON_SKILL_GROUPS,
+    Category,
+    Company,
+    Job,
+    Skill,
+    grouped_skill_choices,
+)
 
 MAX_SELECTED_CATEGORIES = 3
 
@@ -28,11 +37,38 @@ def validate_category_count(categories):
     return categories
 
 
+def category_skill_hint_attrs(category_field=None, selected_category_ids=()):
+    """Thuộc tính data-* để ô kỹ năng gợi ý trước các kỹ năng hợp với lĩnh vực đang chọn.
+
+    category_field: tên ô lĩnh vực trong cùng form (đọc trực tiếp khi người dùng đổi lựa chọn);
+    selected_category_ids: lĩnh vực đã lưu, dùng khi form không có ô lĩnh vực.
+    """
+    groups = {
+        str(pk): [group.label for group in CATEGORY_SKILL_GROUPS[slug]]
+        for pk, slug in Category.objects.values_list('pk', 'slug')
+        if slug in CATEGORY_SKILL_GROUPS
+    }
+    attrs = {
+        'data-category-groups': json.dumps(groups, ensure_ascii=False),
+        'data-common-groups': json.dumps(
+            [group.label for group in COMMON_SKILL_GROUPS],
+            ensure_ascii=False,
+        ),
+    }
+    if category_field:
+        attrs['data-category-field'] = category_field
+    if selected_category_ids:
+        attrs['data-category-selected'] = json.dumps([str(pk) for pk in selected_category_ids])
+    return attrs
+
+
 class SkillInputMixin(forms.Form):
     """Hiển thị kỹ năng theo nhóm và cho phép nhập thêm kỹ năng chưa có trong danh sách."""
 
     MAX_NEW_SKILLS = 10
     MAX_SKILL_LENGTH = 50
+    # Tên ô lĩnh vực trong cùng form, dùng để gợi ý kỹ năng theo lĩnh vực.
+    skill_category_field = None
 
     new_skills = forms.CharField(
         label='Kỹ năng khác',
@@ -44,6 +80,16 @@ class SkillInputMixin(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['skills'].choices = grouped_skill_choices()
+        self.fields['skills'].widget.attrs.update(
+            category_skill_hint_attrs(
+                self.skill_category_field,
+                self.saved_skill_categories(),
+            ),
+        )
+
+    def saved_skill_categories(self):
+        """Lĩnh vực đã lưu để gợi ý kỹ năng khi form không có ô chọn lĩnh vực."""
+        return []
 
     def clean_new_skills(self):
         names = []
@@ -151,6 +197,8 @@ class CompanyOnboardingForm(CompanyForm):
 
 
 class JobForm(SkillInputMixin, forms.ModelForm):
+    skill_category_field = 'category'
+
     class Meta:
         model = Job
         fields = (

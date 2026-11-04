@@ -56,6 +56,10 @@
 
     // Ô chọn kỹ năng dạng "gõ để tìm": chỉ hiện kỹ năng đã chọn, gợi ý khi gõ và cho thêm
     // kỹ năng mới (ghi vào ô new_skills). Select gốc vẫn giữ giá trị gửi lên máy chủ.
+    function readJson(text, fallback) {
+        try { return text ? JSON.parse(text) : fallback; } catch (error) { return fallback; }
+    }
+
     function setupSkillPickers() {
         document.querySelectorAll('.portal-field[data-widget="selectmultiple"] select[multiple]').forEach(function (select) {
             var newInput = select.form ? select.form.querySelector('input[name="new_skills"]') : null;
@@ -94,6 +98,43 @@
 
             var items = [];
             var activeIndex = 0;
+            var categoryGroups = readJson(select.getAttribute('data-category-groups'), {});
+            var commonGroups = readJson(select.getAttribute('data-common-groups'), []);
+            var categoryField = select.getAttribute('data-category-field');
+            var savedCategories = readJson(select.getAttribute('data-category-selected'), []);
+
+            // Lĩnh vực đang chọn: đọc ô lĩnh vực trong form (checkbox hoặc select), nếu không có thì dùng lĩnh vực đã lưu.
+            function selectedCategories() {
+                if (!categoryField || !select.form) { return savedCategories; }
+                return Array.prototype.filter.call(
+                    select.form.querySelectorAll('[name="' + categoryField + '"]'),
+                    function (field) { return field.type === 'checkbox' ? field.checked : field.value; }
+                ).map(function (field) { return field.value; });
+            }
+
+            function suggestionSections() {
+                var fieldGroups = [];
+                selectedCategories().forEach(function (id) {
+                    (categoryGroups[id] || []).forEach(function (group) {
+                        if (fieldGroups.indexOf(group) === -1) { fieldGroups.push(group); }
+                    });
+                });
+                function pick(groups, limit) {
+                    return options.filter(function (item) {
+                        return !item.option.selected && groups.indexOf(item.group) !== -1;
+                    }).slice(0, limit);
+                }
+                if (!fieldGroups.length) {
+                    return [{ title: 'Gợi ý phổ biến', items: pick(commonGroups, 8) }];
+                }
+                return [
+                    { title: 'Gợi ý theo lĩnh vực của bạn', items: pick(fieldGroups, 12) },
+                    {
+                        title: 'Kỹ năng chung',
+                        items: pick(commonGroups.filter(function (group) { return fieldGroups.indexOf(group) === -1; }), 6)
+                    }
+                ];
+            }
 
             function isTaken(key) {
                 return options.some(function (item) { return item.option.selected && item.key === key; }) ||
@@ -144,26 +185,38 @@
 
             function renderMenu() {
                 var keyword = normalize(input.value);
-                items = [];
-                options.forEach(function (item) {
-                    if (item.option.selected || items.length >= 8) { return; }
-                    if (!keyword || item.key.indexOf(keyword) !== -1) { items.push(item); }
-                });
-                var typed = input.value.replace(/\s+/g, ' ').trim();
-                var exists = options.some(function (item) { return item.key === keyword; });
-                if (newInput && typed && typed.length <= 50 && !exists && !isTaken(keyword)) {
-                    items.push({ create: typed });
+                var sections;
+                if (keyword) {
+                    var found = options.filter(function (item) {
+                        return !item.option.selected && item.key.indexOf(keyword) !== -1;
+                    }).slice(0, 8);
+                    var typed = input.value.replace(/\s+/g, ' ').trim();
+                    var exists = options.some(function (item) { return item.key === keyword; });
+                    if (newInput && typed && typed.length <= 50 && !exists && !isTaken(keyword)) {
+                        found.push({ create: typed });
+                    }
+                    sections = [{ title: '', items: found }];
+                } else {
+                    sections = suggestionSections();
                 }
+                items = [];
+                sections.forEach(function (section) { items = items.concat(section.items); });
 
                 menu.innerHTML = '';
-                if (!keyword) {
-                    menu.appendChild(el('div', 'portal-tags-menu-title', 'Gợi ý phổ biến'));
-                }
                 if (!items.length) {
                     menu.appendChild(el('div', 'portal-tags-empty', 'Không tìm thấy kỹ năng phù hợp.'));
                 }
                 activeIndex = Math.min(activeIndex, Math.max(items.length - 1, 0));
+                var sectionStarts = {};
+                var position = 0;
+                sections.forEach(function (section) {
+                    if (section.title && section.items.length) { sectionStarts[position] = section.title; }
+                    position += section.items.length;
+                });
                 items.forEach(function (item, index) {
+                    if (sectionStarts[index]) {
+                        menu.appendChild(el('div', 'portal-tags-menu-title', sectionStarts[index]));
+                    }
                     var row = el('button', 'portal-tags-option' + (index === activeIndex ? ' is-active' : ''));
                     row.type = 'button';
                     row.setAttribute('role', 'option');

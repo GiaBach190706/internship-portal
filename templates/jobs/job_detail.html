@@ -116,7 +116,7 @@
                             <div class="portal-file">
                                 <i class="bi bi-file-earmark-pdf"></i>
                                 <div class="flex-grow-1" style="min-width:0">
-                                    <div class="fw-semibold portal-clamp-1">{{ student_profile.resume_original_name|default:"CV trong hồ sơ" }}</div>
+                                    <div class="fw-semibold portal-clamp-1"><a href="{% url 'accounts:my_resume' %}" target="_blank" rel="noopener">{{ student_profile.resume_original_name|default:"CV trong hồ sơ" }}</a></div>
                                     <small class="portal-muted">CV trong hồ sơ của bạn</small>
                                 </div>
                                 <a href="{% url 'accounts:student_profile' %}" class="portal-icon-btn"><i class="bi bi-arrow-repeat"></i>Đổi CV</a>

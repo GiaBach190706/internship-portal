@@ -908,4 +908,40 @@ class ResumeOriginalNameTests(TestCase):
         self.assertIsNotNone(profile.resume_uploaded_at)
         self.assertNotIn('CV Nguyen Van A', profile.resume.name)  # file trên đĩa vẫn tên ngẫu nhiên
         self.assertContains(response, 'Đã thay CV mới')
-        self.assertContains(self.client.get(reverse('accounts:student_profile')), 'CV hiện tại: CV Nguyen Van A.docx')
+        self.assertContains(self.client.get(reverse('accounts:student_profile')), 'title="Xem CV">CV Nguyen Van A.docx</a>')
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class MyResumeViewTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user('student', password='x', role=User.Role.STUDENT)
+        self.profile = StudentProfile.objects.create(user=self.student, full_name='SV', school='DH', field_of_study='KT')
+
+    def test_student_opens_own_pdf_inline_and_docx_as_download(self):
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(reverse('accounts:my_resume')).status_code, 404)
+
+        self.profile.resume.save('cv.pdf', ContentFile(b'%PDF-1.4\nmy resume'))
+        self.profile.resume_original_name = 'CV của tôi.pdf'
+        self.profile.save()
+        response = self.client.get(reverse('accounts:my_resume'))
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response['Content-Disposition'].startswith('inline'))
+        self.assertEqual(b''.join(response.streaming_content), b'%PDF-1.4\nmy resume')
+
+        self.profile.resume.save('cv.docx', ContentFile(docx_bytes(['CV'])))
+        response = self.client.get(reverse('accounts:my_resume'))
+        self.assertTrue(response['Content-Disposition'].startswith('attachment'))
+
+        profile_page = self.client.get(reverse('accounts:student_profile'))
+        self.assertContains(profile_page, reverse('accounts:my_resume'))
+
+    def test_only_logged_in_students_can_open_it(self):
+        self.profile.resume.save('cv.pdf', ContentFile(b'%PDF-1.4\nmy resume'))
+        response = self.client.get(reverse('accounts:my_resume'))
+        self.assertEqual(response.status_code, 302)
+
+        employer = User.objects.create_user('employer', password='x', role=User.Role.EMPLOYER)
+        Company.objects.create(employer=employer, name='Cong ty')
+        self.client.force_login(employer)
+        self.assertEqual(self.client.get(reverse('accounts:my_resume')).status_code, 403)

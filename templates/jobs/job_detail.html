@@ -66,6 +66,15 @@
                         <p class="portal-muted mb-0">Chưa có kỹ năng cụ thể.</p>
                     {% endif %}
                 {% endwith %}
+                {% if missing_skills %}
+                    <div class="portal-callout portal-callout-info mt-3 small">
+                        <i class="bi bi-lightbulb-fill"></i>
+                        <div>
+                            Hồ sơ của bạn chưa có: <strong>{% for skill in missing_skills %}{{ skill.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong>.
+                            Nếu bạn đã biết, hãy <a href="{% url 'accounts:student_profile' %}">cập nhật hồ sơ</a> để tăng mức độ phù hợp.
+                        </div>
+                    </div>
+                {% endif %}
             </section>
 
             <section class="portal-card portal-content-block" id="apply">

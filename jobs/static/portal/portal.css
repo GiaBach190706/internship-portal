@@ -2114,3 +2114,66 @@ select.portal-input {
 }
 
 .portal-similar-jobs li:first-child { padding-top: 0; }
+
+/* Đọc CV: các điểm còn thiếu, trang xem lại gợi ý */
+.portal-cv-issues {
+    list-style: none;
+    margin: 0 0 .75rem;
+    padding: 0;
+}
+
+.portal-cv-issues li {
+    display: flex;
+    gap: .5rem;
+    padding: .35rem 0;
+    font-size: .9rem;
+}
+
+.portal-cv-issues li.is-missing i { color: var(--bs-danger); }
+.portal-cv-issues li.is-tip i { color: var(--bs-warning); }
+
+.portal-cv-row {
+    padding: .9rem 0;
+    border-bottom: 1px solid var(--portal-border);
+}
+
+.portal-cv-check {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+    cursor: pointer;
+}
+
+.portal-cv-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.portal-cv-skill {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .7rem;
+    border: 1px solid var(--portal-border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+/* Gợi ý nâng cấp hồ sơ */
+.portal-skill-gap {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-skill-gap li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .45rem 0;
+    border-bottom: 1px solid var(--portal-border);
+}
+

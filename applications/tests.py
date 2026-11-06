@@ -573,3 +573,24 @@ class EmployerApplicationReviewTests(TestCase):
             403,
         )
 # Create your tests here.
+
+    def test_employer_sees_applicant_summary_and_required_skill_check(self):
+        excel, misa = Skill.objects.get(name='Excel'), Skill.objects.get(name='Phần mềm MISA')
+        self.job_a.skills.add(excel, misa)
+        self.profile.skills.add(excel)
+        self.profile.academic_year = StudentProfile.AcademicYear.YEAR_4
+        self.profile.certificates = 'IELTS 6.5'
+        self.profile.phone = '0912345678'
+        self.profile.experience = 'Cộng tác viên kế toán'
+        self.profile.save()
+
+        listing = self.client.get(reverse('jobs:employer_job_applications', args=[self.job_a.pk]))
+        self.assertContains(listing, 'Năm 4 · IELTS 6.5')
+
+        detail = self.client.get(reverse('jobs:employer_application_detail', args=[self.application.pk]))
+        self.assertContains(detail, 'Năm 4 · Computer Science · Example University · IELTS 6.5')
+        self.assertContains(detail, '0912345678')
+        self.assertContains(detail, 'Cộng tác viên kế toán')
+        self.assertEqual(detail.context['matched_skills'], [excel])
+        self.assertEqual(detail.context['missing_skills'], [misa])
+        self.assertNotContains(detail, 'Phù hợp')

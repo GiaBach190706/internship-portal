@@ -26,11 +26,31 @@
             <section class="portal-card portal-content-block mb-4">
                 <h2>Hồ sơ sinh viên</h2>
                 {% if profile %}
+                    {% if profile.summary_line %}
+                        <div class="portal-callout portal-callout-info mb-3">
+                            <i class="bi bi-person-vcard"></i>
+                            <div><strong>Tóm tắt:</strong> {{ profile.summary_line }}</div>
+                        </div>
+                    {% endif %}
                     <ul class="portal-info-list mb-3">
                         <li><i class="bi bi-bank"></i><div><small>Trường</small><strong>{{ profile.school|default:"Chưa cập nhật" }}</strong></div></li>
                         <li><i class="bi bi-book"></i><div><small>Ngành</small><strong>{{ profile.field_of_study|default:"Chưa cập nhật" }}</strong></div></li>
+                        <li><i class="bi bi-calendar3"></i><div><small>Năm học</small><strong>{{ profile.get_academic_year_display|default:"Chưa cập nhật" }}</strong></div></li>
+                        <li><i class="bi bi-translate"></i><div><small>Ngoại ngữ / chứng chỉ</small><strong>{{ profile.certificates|default:"Chưa cập nhật" }}</strong></div></li>
                         <li><i class="bi bi-envelope"></i><div><small>Email</small><strong>{{ application.student.email|default:"Chưa cập nhật" }}</strong></div></li>
+                        <li><i class="bi bi-telephone"></i><div><small>Số điện thoại</small><strong>{{ profile.phone|default:"Chưa cập nhật" }}</strong></div></li>
                     </ul>
+                    {% if matched_skills or missing_skills %}
+                        <span class="portal-label">So với kỹ năng tin yêu cầu</span>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            {% for skill in matched_skills %}<span class="portal-tag portal-tag-success"><i class="bi bi-check2"></i>{{ skill.name }}</span>{% endfor %}
+                            {% for skill in missing_skills %}<span class="portal-tag"><i class="bi bi-dash"></i>{{ skill.name }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if profile.experience %}
+                        <span class="portal-label">Kinh nghiệm / hoạt động</span>
+                        <div class="portal-prose small mb-3">{{ profile.experience|linebreaksbr }}</div>
+                    {% endif %}
                     <span class="portal-label">Kỹ năng</span>
                     {% with profile_skills=profile.skills.all %}
                         {% if profile_skills %}

@@ -15,6 +15,7 @@ from accounts.decorators import role_required
 from accounts.models import StudentProfile, User
 
 from .forms import CompanyForm, JobForm
+from .insights import missing_job_skills
 from .locations import resolve_location
 from .matching import StudentMatcher
 from .models import (
@@ -335,6 +336,7 @@ def job_detail(request, pk):
             'match': match,
             'match_prompt': is_student and not (matcher and matcher.can_match),
             'similar_jobs': similar_jobs(job),
+            'missing_skills': missing_job_skills(job, profile) if is_student else [],
         },
     )
 

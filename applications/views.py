@@ -188,6 +188,8 @@ def employer_application_detail(request, pk):
         messages.success(request, 'Đã cập nhật trạng thái đơn ứng tuyển.')
         return redirect('jobs:employer_application_detail', pk=application.pk)
 
+    job_skills = list(application.job.skills.all())
+    profile_skill_ids = {skill.pk for skill in profile.skills.all()} if profile else set()
     return render(
         request,
         'applications/employer_application_detail.html',
@@ -196,6 +198,9 @@ def employer_application_detail(request, pk):
             'profile': profile,
             'form': form,
             'can_update_status': bool(allowed_statuses),
+            # Kỹ năng tin yêu cầu: ứng viên đã có / chưa có (không chấm % cho nhà tuyển dụng).
+            'matched_skills': [skill for skill in job_skills if skill.pk in profile_skill_ids],
+            'missing_skills': [skill for skill in job_skills if skill.pk not in profile_skill_ids],
         },
     )
 

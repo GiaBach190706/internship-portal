@@ -1,0 +1,8 @@
+<ul class="portal-cv-issues">
+    {% for issue in issues %}
+        <li class="is-{{ issue.level }}">
+            <i class="bi {% if issue.level == 'missing' %}bi-exclamation-circle-fill{% else %}bi-lightbulb-fill{% endif %}"></i>
+            <span>{{ issue.text }}</span>
+        </li>
+    {% endfor %}
+</ul>

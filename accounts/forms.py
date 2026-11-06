@@ -1,3 +1,4 @@
+import re
 import zipfile
 
 from django import forms
@@ -12,7 +13,7 @@ from jobs.forms import (
     category_choice_field,
     validate_category_count,
 )
-from jobs.models import Company
+from jobs.models import Company, Skill
 
 INTERESTS_HELP = f'Chọn tối đa {MAX_SELECTED_CATEGORIES} lĩnh vực để nhận gợi ý việc làm phù hợp.'
 
@@ -220,6 +221,26 @@ class ResumeFieldMixin:
         return resume
 
 
+CONTACT_FIELDS = ('phone', 'certificates', 'experience')
+
+CONTACT_WIDGETS = {
+    'phone': forms.TextInput(attrs={'placeholder': 'VD: 0912 345 678', 'inputmode': 'tel'}),
+    'certificates': forms.TextInput(attrs={'placeholder': 'VD: IELTS 6.5, MOS Excel'}),
+    'experience': forms.Textarea(attrs={
+        'rows': 4,
+        'placeholder': 'VD: Cộng tác viên kế toán - Công ty ABC (06/2025 - 09/2025)',
+    }),
+}
+
+
+def clean_phone_number(phone):
+    """Chỉ giữ số và dấu + đầu; số Việt Nam 10 chữ số (hoặc +84...)."""
+    phone = re.sub(r'[\s.\-()]', '', phone or '')
+    if phone and not re.fullmatch(r'(\+84|0)\d{9,10}', phone):
+        raise ValidationError('Số điện thoại chưa đúng, VD: 0912345678 hoặc +84912345678.')
+    return phone
+
+
 class StudentProfileForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
     skill_category_field = 'interested_categories'
 
@@ -232,12 +253,16 @@ class StudentProfileForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
             'interested_categories',
             'skills',
             *PREFERENCE_FIELDS,
+            *CONTACT_FIELDS,
             'resume',
         )
-        widgets = PREFERENCE_WIDGETS
+        widgets = {**PREFERENCE_WIDGETS, **CONTACT_WIDGETS}
         help_texts = PREFERENCE_HELP_TEXTS
 
     interested_categories = category_choice_field('Lĩnh vực muốn làm việc', INTERESTS_HELP)
+
+    def clean_phone(self):
+        return clean_phone_number(self.cleaned_data.get('phone', ''))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -287,3 +312,81 @@ class StudentSkillsForm(ResumeFieldMixin, SkillInputMixin, forms.ModelForm):
     def _save_m2m(self):
         super()._save_m2m()
         self.instance.skills.add(*self.new_skill_objects())
+
+
+class CVReviewForm(forms.Form):
+    """Sinh viên chọn những thông tin đọc được từ CV để đưa vào hồ sơ (không tick thì giữ nguyên)."""
+
+    TEXT_FIELDS = (
+        ('school', 'Trường'),
+        ('field_of_study', 'Ngành học'),
+        ('phone', 'Số điện thoại'),
+        ('certificates', 'Ngoại ngữ / chứng chỉ'),
+        ('experience', 'Kinh nghiệm / hoạt động'),
+    )
+
+    def __init__(self, profile, extracted, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.profile = profile
+        self.rows = []  # (tên trường, nhãn, giá trị hiện tại) để template hiển thị theo thứ tự
+
+        suggestions = dict(extracted)
+        suggestions['certificates'] = ', '.join(extracted.get('certificates') or [])
+        for name, label in self.TEXT_FIELDS:
+            value = (suggestions.get(name) or '').strip()
+            current = getattr(profile, name)
+            if not value or value == current:
+                continue
+            widget = forms.Textarea(attrs={'rows': 4}) if name == 'experience' else forms.TextInput()
+            self.fields[name] = forms.CharField(label=label, initial=value, required=False, widget=widget)
+            # Ô trống thì đề xuất điền luôn; đã có giá trị khác thì để sinh viên tự quyết.
+            self.fields[f'apply_{name}'] = forms.BooleanField(required=False, initial=not current)
+            self.rows.append((name, label, current))
+
+        year = extracted.get('academic_year') or ''
+        if year in StudentProfile.AcademicYear.values and year != profile.academic_year:
+            self.fields['academic_year'] = forms.ChoiceField(
+                label='Năm học', choices=StudentProfile.AcademicYear.choices, initial=year, required=False,
+            )
+            self.fields['apply_academic_year'] = forms.BooleanField(
+                required=False, initial=not profile.academic_year,
+            )
+            self.rows.append(('academic_year', 'Năm học', profile.get_academic_year_display()))
+
+        have = set(profile.skills.values_list('name', flat=True))
+        new_skills = Skill.objects.filter(name__in=extracted.get('skills') or []).exclude(name__in=have)
+        if new_skills:
+            self.fields['skills'] = forms.ModelMultipleChoiceField(
+                label='Kỹ năng tìm thấy trong CV',
+                queryset=new_skills,
+                initial=list(new_skills),
+                required=False,
+                widget=forms.CheckboxSelectMultiple,
+            )
+
+    @property
+    def has_suggestions(self):
+        return bool(self.fields)
+
+    @property
+    def review_rows(self):
+        """[(nhãn, ô giá trị, ô tick áp dụng, giá trị hiện tại)] theo thứ tự hiển thị."""
+        return [(label, self[name], self[f'apply_{name}'], current) for name, label, current in self.rows]
+
+    def clean_phone(self):
+        return clean_phone_number(self.cleaned_data.get('phone', ''))
+
+    def apply(self):
+        """Ghi các mục đã tick vào hồ sơ; trả về số mục đã cập nhật."""
+        updated = []
+        for name, _, _ in self.rows:
+            if self.cleaned_data.get(f'apply_{name}') and self.cleaned_data.get(name):
+                setattr(self.profile, name, self.cleaned_data[name])
+                updated.append(name)
+        if updated:
+            self.profile.save(update_fields=updated)
+        skills = self.cleaned_data.get('skills') or []
+        if skills:
+            self.profile.skills.add(*skills)
+        return len(updated) + (1 if skills else 0)
+

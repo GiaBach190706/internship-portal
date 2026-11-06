@@ -1,3 +1,4 @@
+import tempfile
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from .forms import StudentProfileForm
@@ -326,7 +327,7 @@ class RoleAccessTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse('accounts:student_profile'))
+        self.assertRedirects(response, reverse('accounts:cv_review') + '?next=%2Fprofile%2F')
         profile = self.student.student_profile
         profile.refresh_from_db()
         self.assertTrue(profile.resume.name.lower().endswith('.pdf'))
@@ -430,7 +431,7 @@ class RoleAccessTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse('accounts:student_profile'))
+        self.assertRedirects(response, reverse('accounts:cv_review') + '?next=%2Fprofile%2F')
         profile.refresh_from_db()
         self.assertNotEqual(profile.resume.name, old_name)
         self.assertFalse(Path(old_path).exists())
@@ -638,3 +639,232 @@ class CsrfFailureTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, 'Trang đã cũ, vui lòng tải lại', status_code=403)
         self.assertContains(response, 'href="/admin/login/?next=/admin/"', status_code=403)
+
+
+CV_LINES = [
+    'NGUYỄN THỊ MAI',
+    'Email: mai.demo@example.com | SĐT: 0912 345 678',
+    'MỤC TIÊU NGHỀ NGHIỆP',
+    'Sinh viên năm 4 mong muốn thực tập Kế toán thuế.',
+    'HỌC VẤN',
+    'Trường Đại học Kinh tế Quốc dân',
+    'Ngành: Kế toán (2023 - nay)',
+    'THPT Chu Văn An (2020 - 2023)',
+    'KINH NGHIỆM',
+    'Cộng tác viên kế toán - Công ty ABC (06/2025 - 09/2025)',
+    'KỸ NĂNG',
+    'Excel, Word, MISA, Kế toán thuế, Giao tiếp',
+    'CHỨNG CHỈ',
+    'IELTS 6.5, MOS Excel',
+]
+
+
+def docx_bytes(lines):
+    from docx import Document
+
+    document = Document()
+    for line in lines:
+        document.add_paragraph(line)
+    buffer = BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def blank_pdf_bytes():
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=595, height=842)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+class CVParserTests(TestCase):
+    def analyze(self, content, name):
+        from .cv_parser import analyze_file
+
+        return analyze_file(BytesIO(content), name)
+
+    def test_reads_profile_information_from_vietnamese_docx(self):
+        result = self.analyze(docx_bytes(CV_LINES), 'cv.docx')
+
+        self.assertEqual(result.status, 'ok')
+        data = result.data
+        self.assertEqual(data.email, 'mai.demo@example.com')
+        self.assertEqual(data.phone, '0912345678')
+        self.assertEqual(data.school, 'Đại học Kinh tế Quốc dân')
+        self.assertEqual(data.field_of_study, 'Kế toán')
+        self.assertEqual(data.academic_year, StudentProfile.AcademicYear.YEAR_4)
+        self.assertEqual(data.certificates, ['IELTS 6.5', 'MOS Excel'])
+        for skill in ('Excel', 'Phần mềm MISA', 'Kế toán thuế', 'Giao tiếp', 'Tiếng Anh'):
+            self.assertIn(skill, data.skills)
+        self.assertIn('Công ty ABC', data.experience)
+        self.assertEqual(
+            [issue['level'] for issue in result.issues], ['tip'],  # chỉ còn gợi ý "CV khá ngắn"
+        )
+
+    def test_reports_missing_sections_and_contact(self):
+        result = self.analyze(docx_bytes([
+            'Trần Văn B',
+            'Tôi là người chăm chỉ, ham học hỏi, mong muốn có cơ hội thực tập để phát triển bản thân. ' * 3,
+        ]), 'cv.docx')
+
+        texts = ' '.join(issue['text'] for issue in result.issues)
+        for expected in ('email', 'số điện thoại', 'Học vấn', 'Kỹ năng', 'Kinh nghiệm, Dự án hoặc Hoạt động'):
+            self.assertIn(expected, texts)
+
+    def test_image_only_doc_and_broken_files_do_not_crash(self):
+        self.assertEqual(self.analyze(blank_pdf_bytes(), 'cv.pdf').status, 'no_text')
+        self.assertIn('ảnh', self.analyze(blank_pdf_bytes(), 'cv.pdf').issues[0]['text'])
+        self.assertEqual(self.analyze(b'\xd0\xcf\x11\xe0 old word', 'cv.doc').status, 'unsupported')
+        self.assertEqual(self.analyze(b'%PDF-1.4 broken', 'cv.pdf').status, 'error')
+
+    def test_academic_year_uses_latest_range_and_detects_graduates(self):
+        from datetime import date
+
+        from .cv_parser import academic_year_from
+
+        today = date(2026, 11, 6)
+        Year = StudentProfile.AcademicYear
+        self.assertEqual(academic_year_from('THPT (2019 - 2022)\nĐại học (2024 - nay)', today), Year.YEAR_3)
+        self.assertEqual(academic_year_from('Đại học (2020 - 2024)', today), Year.GRADUATED)
+        self.assertEqual(academic_year_from('Sinh viên năm thứ 2', today), Year.YEAR_2)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class CVReviewFlowTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user('student', password='Safe-password-2026', role=User.Role.STUDENT)
+        self.profile = StudentProfile.objects.create(
+            user=self.student, full_name='Mai', school='Trường cũ', field_of_study='Tài chính',
+        )
+        self.profile.skills.add(Skill.objects.get(name='Word'))
+        self.client.force_login(self.student)
+
+    def upload_cv(self):
+        return self.client.post(reverse('accounts:student_profile'), {
+            'full_name': 'Mai',
+            'school': 'Trường cũ',
+            'field_of_study': 'Tài chính',
+            'skills': [Skill.objects.get(name='Word').pk],
+            'resume': SimpleUploadedFile(
+                'cv.docx', docx_bytes(CV_LINES),
+                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ),
+        })
+
+    def test_upload_reads_cv_and_review_applies_only_checked_items(self):
+        response = self.upload_cv()
+        self.assertRedirects(response, reverse('accounts:cv_review') + '?next=%2Fprofile%2F')
+
+        review = self.client.get(response.url)
+        form = review.context['form']
+        # Ô trống (SĐT) được tick sẵn; ô đã có giá trị khác (trường, ngành) để sinh viên tự quyết.
+        self.assertTrue(form['apply_phone'].initial)
+        self.assertFalse(form['apply_school'].initial)
+        self.assertFalse(form['apply_field_of_study'].initial)
+        self.assertNotIn('Word', [skill.name for skill in form.fields['skills'].queryset])
+        self.assertContains(review, 'Kết quả đọc CV')
+
+        misa = Skill.objects.get(name='Phần mềm MISA')
+        self.client.post(reverse('accounts:cv_review'), {
+            'next': '/profile/',
+            'apply_field_of_study': 'on', 'field_of_study': 'Kế toán',
+            'school': 'Đại học Kinh tế Quốc dân',  # không tick -> giữ trường cũ
+            'apply_phone': 'on', 'phone': '0912 345 678',
+            'apply_academic_year': 'on', 'academic_year': StudentProfile.AcademicYear.YEAR_4,
+            'skills': [misa.pk],
+        })
+
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.field_of_study, 'Kế toán')
+        self.assertEqual(self.profile.school, 'Trường cũ')
+        self.assertEqual(self.profile.phone, '0912345678')
+        self.assertEqual(self.profile.academic_year, StudentProfile.AcademicYear.YEAR_4)
+        self.assertEqual(self.profile.certificates, '')
+        self.assertEqual(set(self.profile.skills.values_list('name', flat=True)), {'Word', 'Phần mềm MISA'})
+
+    def test_profile_page_shows_cv_issues_and_reanalyze_button(self):
+        self.upload_cv()
+        self.profile.refresh_from_db()
+        self.profile.cv_analysis.issues = [{'level': 'missing', 'text': 'CV chưa có email liên hệ.'}]
+        self.profile.cv_analysis.save()
+
+        response = self.client.get(reverse('accounts:student_profile'))
+
+        self.assertContains(response, 'CV còn thiếu gì')
+        self.assertContains(response, 'CV chưa có email liên hệ.')
+        self.assertContains(response, reverse('accounts:cv_analyze'))
+
+    def test_onboarding_upload_returns_to_next_step_after_review(self):
+        response = self.client.post(reverse('accounts:onboarding_step', args=[2]), {
+            'skills': [],
+            'resume': SimpleUploadedFile('cv.docx', docx_bytes(CV_LINES)),
+        })
+        next_step = reverse('accounts:onboarding_step', args=[3])
+        self.assertRedirects(response, reverse('accounts:cv_review') + '?next=' + next_step.replace('/', '%2F'))
+        response = self.client.post(reverse('accounts:cv_review'), {'next': next_step})
+        self.assertRedirects(response, next_step)
+
+    def test_review_rejects_invalid_phone_and_foreign_next(self):
+        self.upload_cv()
+        response = self.client.post(reverse('accounts:cv_review'), {
+            'apply_phone': 'on', 'phone': '12ab', 'next': 'https://evil.example.com/',
+        })
+        self.assertContains(response, 'Số điện thoại chưa đúng')
+
+        response = self.client.post(reverse('accounts:cv_review'), {'next': 'https://evil.example.com/'})
+        self.assertRedirects(response, reverse('accounts:student_profile'), fetch_redirect_response=False)
+
+
+class SkillGapTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from jobs.models import Job
+
+        self.student = User.objects.create_user('student', password='x', role=User.Role.STUDENT)
+        self.profile = StudentProfile.objects.create(user=self.student, full_name='SV', school='DH', field_of_study='KT')
+        accounting = Category.objects.get(slug='ke-toan')
+        self.profile.interested_categories.add(accounting)
+        self.profile.skills.add(Skill.objects.get(name='Excel'))
+        employer = User.objects.create_user('employer', password='x', role=User.Role.EMPLOYER)
+        company = Company.objects.create(employer=employer, name='Cong ty')
+        misa, excel, talk = (Skill.objects.get(name=name) for name in ('Phần mềm MISA', 'Excel', 'Giao tiếp'))
+        for index in range(6):
+            job = Job.objects.create(
+                company=company, title=f'Ke toan {index}', description='x', requirements='x', location='Hà Nội',
+                deadline=timezone.localdate() + timedelta(days=5), category=accounting,
+            )
+            job.skills.add(excel, talk, *([misa] if index < 4 else []))
+        self.job = job
+        self.misa = misa
+
+    def test_gap_lists_missing_technical_skills_with_share_and_soft_skills_separately(self):
+        from jobs.insights import skill_gap
+
+        gap = skill_gap(self.profile)
+
+        self.assertEqual(gap.basis_count, 6)
+        self.assertEqual([(demand.skill.name, demand.share) for demand in gap.technical], [('Phần mềm MISA', 67)])
+        self.assertEqual([(demand.skill.name, demand.has) for demand in gap.soft], [('Giao tiếp', False)])
+
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('accounts:student_profile'))
+        self.assertContains(response, 'Gợi ý nâng cấp hồ sơ')
+        self.assertContains(response, '67% số tin yêu cầu')
+
+        self.client.post(reverse('accounts:add_profile_skill', args=[self.misa.pk]), {'next': '/profile/'})
+        self.assertTrue(self.profile.skills.filter(pk=self.misa.pk).exists())
+
+    def test_job_detail_tells_student_which_required_skills_are_missing(self):
+        self.job.skills.add(self.misa)
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse('jobs:job_detail', args=[self.job.pk]))
+
+        self.assertEqual([skill.name for skill in response.context['missing_skills']], ['Phần mềm MISA'])
+        self.assertContains(response, 'Hồ sơ của bạn chưa có')

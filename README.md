@@ -99,6 +99,8 @@ python manage.py clear_demo_data --yes          # không hỏi xác nhận
   - Thông tin cá nhân: trường, ngành học, năm học (trường và ngành chọn từ danh sách gợi ý).
   - Lĩnh vực quan tâm, kỹ năng (gợi ý theo lĩnh vực đã chọn), mong muốn công việc (loại, hình thức, nơi làm việc, mức lương, thời gian bắt đầu).
   - CV dạng PDF/DOC/DOCX, tối đa 5 MB.
+- **Đọc CV tự động:** khi tải CV (PDF/DOCX) lên ở hồ sơ hoặc onboarding, hệ thống đọc CV và mở trang `/profile/cv/`, xem thêm [Đọc CV tự động](#đọc-cv-tự-động).
+- **Gợi ý nâng cấp hồ sơ:** trang Hồ sơ liệt kê kỹ năng chuyên môn mà các tin bạn quan tâm hay yêu cầu nhưng hồ sơ chưa có (kèm % số tin yêu cầu và nút thêm nhanh), cùng kỹ năng mềm phổ biến. "Tin bạn quan tâm" gồm tin đã lưu, tin đã ứng tuyển và tin thuộc lĩnh vực đã chọn. Trang chi tiết tin cũng báo những kỹ năng tin yêu cầu mà hồ sơ chưa có.
 - **Lưu tin ♡ `/jobs/saved/`.**
 - **Ứng tuyển:**
   - Ứng tuyển yêu cầu đã có CV trong hồ sơ. Mỗi tin chỉ nộp được một đơn.
@@ -113,7 +115,8 @@ python manage.py clear_demo_data --yes          # không hỏi xác nhận
   - mô tả, yêu cầu, quyền lợi, kỹ năng.
 - **Hồ sơ công ty `/company/edit/`:** logo, mô tả, website, quy mô, địa điểm, địa chỉ, lĩnh vực hoạt động. Trang công khai ở `/companies/<id>/`.
 - **Quản lý ứng viên:**
-  - Xem đơn của từng tin, lọc theo trạng thái.
+  - Xem đơn của từng tin, lọc theo trạng thái. Mỗi ứng viên có dòng tóm tắt: năm học, chứng chỉ, kỹ năng chính.
+  - Trang chi tiết đơn có tóm tắt ứng viên (năm học, ngành, trường, chứng chỉ, số điện thoại, kinh nghiệm), cùng danh sách kỹ năng tin yêu cầu mà ứng viên đã có và chưa có. Nhà tuyển dụng không thấy % phù hợp.
   - Đổi trạng thái theo luồng: Đã nộp → Đang xét / Chấp nhận / Từ chối; Đang xét → Chấp nhận / Từ chối.
   - Ghi chú nội bộ (sinh viên không thấy).
   - Tải CV qua đường dẫn có kiểm tra quyền.
@@ -169,6 +172,32 @@ Lệnh đồng bộ danh sách nhóm và tính lại lĩnh vực, nhóm, kỹ n�
 
 Để dùng AI, viết một lớp có phương thức `classify(record) -> Classification` rồi đặt `JOB_CLASSIFIER = 'duong.dan.LopCuaBan'` trong settings. Lệnh nhập dữ liệu không cần sửa. Dữ liệu gốc trong `raw_data` cho phép phân loại lại bất cứ lúc nào.
 
+## Đọc CV tự động
+
+File `accounts/cv_parser.py`, dùng thư viện `pypdf` và `python-docx` (có trong `requirements.txt`).
+
+1. **Lấy chữ** từ PDF (tối đa 5 trang đầu) hoặc DOCX (gồm cả chữ trong bảng). Ba trường hợp không đọc được:
+   - File .doc cũ: vẫn tải lên được nhưng không đọc tự động.
+   - CV dạng ảnh/scan hoặc PDF lỗi font: được phát hiện và báo cho sinh viên.
+   - File hỏng: báo lỗi nhẹ nhàng, không làm hỏng trang.
+2. **Trích thông tin** bằng luật:
+   - email, số điện thoại;
+   - trường và ngành (so với danh sách trong `jobs/static/portal/data/`);
+   - năm học (từ "sinh viên năm 3" hoặc mốc thời gian học đại học);
+   - kỹ năng (dùng lại bộ từ khóa kỹ năng của phần phân loại tin);
+   - chứng chỉ (IELTS, TOEIC, TOEFL, JLPT, TOPIK, HSK, VSTEP, MOS, IC3);
+   - kinh nghiệm (các mục Kinh nghiệm, Dự án, Hoạt động).
+3. **Kiểm tra CV còn thiếu gì:**
+   - thiếu email, số điện thoại, mục Học vấn, Kỹ năng hoặc Kinh nghiệm/Dự án/Hoạt động;
+   - nên có Mục tiêu nghề nghiệp, chứng chỉ;
+   - CV dài quá 2 trang, hoặc quá ngắn.
+4. **Trang xem lại `/profile/cv/`:** sinh viên tick mục muốn đưa vào hồ sơ và có thể sửa trước khi lưu.
+   - Ô đang trống được tick sẵn; ô đã có giá trị khác thì để sinh viên tự quyết.
+   - Hồ sơ không bao giờ bị ghi đè khi chưa được xác nhận.
+   - Nút "Đọc lại CV" ở trang Hồ sơ cho phép đọc lại.
+
+Hệ thống chỉ lưu kết quả trích ra (model `CVAnalysis`), không lưu toàn văn CV. Để dùng AI đọc CV (đọc được cả CV dạng ảnh), viết một lớp có phương thức `parse(text) -> CVData` rồi đặt `CV_PARSER = 'duong.dan.LopCuaBan'` trong settings. Khi đó cần thêm bước xin sinh viên đồng ý gửi CV cho dịch vụ AI.
+
 ## Quyền truy cập các trang
 
 | Trang | Quyền truy cập |
@@ -177,7 +206,7 @@ Lệnh đồng bộ danh sách nhóm và tính lại lĩnh vực, nhóm, kỹ n�
 | `/register/`, `/login/` | Khách. Người đã đăng nhập được chuyển hướng |
 | `/logout/` | POST |
 | `/onboarding/` | Sinh viên, nhà tuyển dụng |
-| `/profile/`, `/jobs/saved/`, `/jobs/<id>/save/`, `/jobs/<id>/apply/`, `/applications/`, `/applications/<id>/withdraw/` | Sinh viên |
+| `/profile/`, `/profile/cv/`, `/jobs/saved/`, `/jobs/<id>/save/`, `/jobs/<id>/apply/`, `/applications/`, `/applications/<id>/withdraw/` | Sinh viên |
 | `/jobs/manage/` (thêm/sửa/xóa/ẩn tin), `/company/edit/` | Nhà tuyển dụng, chỉ với dữ liệu của công ty mình |
 | `/jobs/manage/<job_id>/applications/`, `/jobs/manage/applications/<id>/` và tải CV | Nhà tuyển dụng sở hữu tin hoặc admin |
 | `/admin/` | Tài khoản staff/superuser |
@@ -191,7 +220,7 @@ Trang không đúng vai trò trả về lỗi 403. File CV không được phụ
 - `applications`: đơn ứng tuyển và luồng trạng thái.
 
 ```text
-User (sinh viên)       1 ── 1 StudentProfile
+User (sinh viên)       1 ── 1 StudentProfile 1 ── 0..1 CVAnalysis (kết quả đọc CV gần nhất)
 StudentProfile         * ── * Skill
 StudentProfile         * ── * Category (lĩnh vực quan tâm)
 User (sinh viên)       1 ── * SavedJob * ── 1 Job

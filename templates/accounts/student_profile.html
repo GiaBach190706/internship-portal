@@ -43,6 +43,51 @@
                         </div>
                     {% endif %}
                 </section>
+
+                {% if cv_analysis and cv_analysis.issues %}
+                    <section class="portal-card portal-content-block">
+                        <h2>CV còn thiếu gì</h2>
+                        {% include "accounts/cv_issues.html" with issues=cv_analysis.issues %}
+                        <a href="{% url 'accounts:cv_review' %}" class="small fw-semibold">Xem kết quả đọc CV <i class="bi bi-arrow-right"></i></a>
+                    </section>
+                {% endif %}
+
+                {% if skill_gap %}
+                    <section class="portal-card portal-content-block">
+                        <h2>Gợi ý nâng cấp hồ sơ</h2>
+                        <p class="small portal-muted">Dựa trên {{ skill_gap.basis_count }} {{ skill_gap.basis_label }}.</p>
+                        {% if skill_gap.technical %}
+                            <div class="fw-semibold small mb-2">Kỹ năng chuyên môn bạn chưa có</div>
+                            <ul class="portal-skill-gap">
+                                {% for demand in skill_gap.technical %}
+                                    <li>
+                                        <div>
+                                            <div class="fw-semibold">{{ demand.skill.name }}</div>
+                                            <div class="small portal-muted">{{ demand.share }}% số tin yêu cầu</div>
+                                        </div>
+                                        <form method="post" action="{% url 'accounts:add_profile_skill' demand.skill.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{{ request.path }}">
+                                            <button type="submit" class="btn btn-soft btn-sm" title="Bạn đã có kỹ năng này? Thêm vào hồ sơ"><i class="bi bi-plus-lg"></i> Thêm</button>
+                                        </form>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="small mb-2"><i class="bi bi-check-circle-fill text-success me-1"></i>Hồ sơ đã có các kỹ năng chuyên môn hay được yêu cầu.</p>
+                        {% endif %}
+                        {% if skill_gap.soft %}
+                            <div class="fw-semibold small mt-3 mb-2">Kỹ năng mềm phổ biến</div>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for demand in skill_gap.soft %}
+                                    <span class="portal-tag {% if demand.has %}portal-tag-success{% endif %}" title="{{ demand.share }}% số tin yêu cầu">
+                                        <i class="bi {% if demand.has %}bi-check2{% else %}bi-dash{% endif %}"></i>{{ demand.skill.name }}
+                                    </span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </section>
+                {% endif %}
             </div>
         </aside>
 
@@ -79,6 +124,15 @@
                 </fieldset>
 
                 <fieldset class="portal-form-section">
+                    <legend>Liên hệ, chứng chỉ &amp; kinh nghiệm</legend>
+                    <div class="row gx-3">
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.phone %}</div>
+                        <div class="col-md-6">{% include "accounts/form_field.html" with field=form.certificates %}</div>
+                    </div>
+                    {% include "accounts/form_field.html" with field=form.experience %}
+                </fieldset>
+
+                <fieldset class="portal-form-section">
                     <legend>Định hướng nghề nghiệp</legend>
                     {% include "accounts/category_picker.html" with field=form.interested_categories %}
                     {% include "accounts/form_field.html" with field=form.skills %}
@@ -106,10 +160,14 @@
                                 <div class="fw-semibold portal-clamp-1">CV hiện tại: {{ profile.resume.name|cut:"resumes/" }}</div>
                                 <small class="portal-muted">Tải file mới bên dưới nếu muốn thay thế.</small>
                             </div>
+                            <button type="submit" form="cv-analyze-form" class="portal-icon-btn"><i class="bi bi-magic"></i>Đọc lại CV</button>
                         </div>
                     {% endif %}
                     {% include "accounts/form_field.html" with field=form.resume %}
-                    <div class="portal-help mt-n2">Chấp nhận PDF, DOC, DOCX, tối đa 5 MB.</div>
+                    <div class="portal-help mt-n2">
+                        Chấp nhận PDF, DOC, DOCX, tối đa 5 MB. Sau khi tải lên, hệ thống tự đọc CV (PDF, DOCX) để gợi ý điền hồ sơ
+                        và chỉ ra CV còn thiếu gì; bạn xem lại và chọn mục muốn cập nhật.
+                    </div>
                 </fieldset>
 
                 <div class="d-flex justify-content-end">
@@ -119,4 +177,5 @@
         </div>
     </div>
 {% endwith %}
+<form method="post" action="{% url 'accounts:cv_analyze' %}" id="cv-analyze-form" hidden>{% csrf_token %}</form>
 {% endblock %}

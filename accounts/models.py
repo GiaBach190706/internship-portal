@@ -108,6 +108,20 @@ class StudentProfile(models.Model):
         null=True,
         blank=True,
     )
+    phone = models.CharField('số điện thoại', max_length=20, blank=True, default='')
+    certificates = models.CharField(
+        'ngoại ngữ / chứng chỉ',
+        max_length=255,
+        blank=True,
+        default='',
+        help_text='Cách nhau bằng dấu phẩy, VD: IELTS 6.5, TOEIC 750, MOS Excel.',
+    )
+    experience = models.TextField(
+        'kinh nghiệm / hoạt động',
+        blank=True,
+        default='',
+        help_text='Việc làm thêm, thực tập, dự án môn học, hoạt động CLB... mỗi ý một dòng.',
+    )
 
     class Meta:
         verbose_name = 'hồ sơ sinh viên'
@@ -115,6 +129,17 @@ class StudentProfile(models.Model):
 
     def __str__(self):
         return self.full_name
+
+    @property
+    def summary_line(self):
+        """Tóm tắt một dòng cho nhà tuyển dụng: 'Năm 4 · Kế toán · ĐH Kinh tế Quốc dân · IELTS 6.5'."""
+        parts = [
+            self.get_academic_year_display() if self.academic_year else '',
+            self.field_of_study,
+            self.school,
+            self.certificates,
+        ]
+        return ' · '.join(part for part in parts if part)
 
     def completion_items(self):
         return [
@@ -148,3 +173,43 @@ class StudentProfile(models.Model):
 
         if previous_resume and previous_resume != self.resume.name:
             self.resume.storage.delete(previous_resume)
+
+
+class CVAnalysis(models.Model):
+    """Kết quả đọc CV gần nhất của sinh viên: gợi ý điền hồ sơ và các điểm CV còn thiếu.
+
+    Không lưu toàn văn CV, chỉ lưu thông tin trích ra để sinh viên xem lại và xác nhận.
+    """
+
+    class Status(models.TextChoices):
+        OK = 'ok', 'Đọc được'
+        NO_TEXT = 'no_text', 'Không có chữ (CV dạng ảnh)'
+        UNSUPPORTED = 'unsupported', 'Định dạng không đọc tự động'
+        ERROR = 'error', 'Lỗi khi đọc'
+
+    profile = models.OneToOneField(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='cv_analysis',
+        verbose_name='hồ sơ sinh viên',
+    )
+    resume_name = models.CharField('file CV đã đọc', max_length=255)
+    status = models.CharField('trạng thái', max_length=20, choices=Status.choices)
+    page_count = models.PositiveSmallIntegerField('số trang', default=0)
+    word_count = models.PositiveIntegerField('số từ', default=0)
+    extracted = models.JSONField('thông tin trích ra', blank=True, default=dict)
+    issues = models.JSONField('điểm cần cải thiện', blank=True, default=list)
+    parser = models.CharField('bộ đọc', max_length=20, default='rule')
+    analyzed_at = models.DateTimeField('thời điểm đọc', auto_now=True)
+
+    class Meta:
+        verbose_name = 'kết quả đọc CV'
+        verbose_name_plural = 'kết quả đọc CV'
+
+    def __str__(self):
+        return f'{self.profile} - {self.resume_name}'
+
+    @property
+    def is_current(self):
+        """Kết quả có ứng với file CV hiện tại của hồ sơ không."""
+        return bool(self.profile.resume) and self.profile.resume.name == self.resume_name

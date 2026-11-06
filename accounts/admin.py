@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
 from .forms import StudentProfileForm
-from .models import StudentProfile, User
+from .models import CVAnalysis, StudentProfile, User
 
 
 @admin.register(User)
@@ -23,3 +23,11 @@ class StudentProfileAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'user', 'school', 'field_of_study')
     list_filter = ('interested_categories', 'school')
     search_fields = ('full_name', 'school', 'field_of_study', 'user__username')
+
+
+@admin.register(CVAnalysis)
+class CVAnalysisAdmin(admin.ModelAdmin):
+    list_display = ('profile', 'resume_name', 'status', 'page_count', 'parser', 'analyzed_at')
+    list_filter = ('status', 'parser')
+    search_fields = ('profile__full_name', 'profile__user__username')
+    readonly_fields = ('analyzed_at',)

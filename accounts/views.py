@@ -2,18 +2,22 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.views import LoginView
 from django.db import transaction
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from jobs.forms import CompanyOnboardingForm
-from jobs.models import Company
+from jobs.insights import skill_gap
+from jobs.models import Company, Skill
 from jobs.views import home_page
 
 from .decorators import role_required, roles_required
+from .cv_parser import analyze_profile_resume
 from .forms import (
+    CVReviewForm,
     RegistrationForm,
     StudentPreferencesForm,
     StudentProfileForm,
@@ -26,6 +30,7 @@ ROLE_NEXT_VIEWS = {
     User.Role.STUDENT: {
         'accounts:home',
         'accounts:student_profile',
+        'accounts:cv_review',
         'jobs:job_list',
         'jobs:job_detail',
         'applications:my_applications',
@@ -165,8 +170,11 @@ def student_profile(request):
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, 'Đã cập nhật hồ sơ sinh viên.')
+        if 'resume' in form.changed_data:
+            return read_new_resume(profile, reverse('accounts:student_profile'))
         return redirect('accounts:student_profile')
 
+    analysis = getattr(profile, 'cv_analysis', None)
     return render(
         request,
         'accounts/student_profile.html',
@@ -174,8 +182,71 @@ def student_profile(request):
             'form': form,
             'completion_items': profile.completion_items(),
             'completion_percent': profile.completion_percent(),
+            'cv_analysis': analysis if analysis and analysis.is_current else None,
+            'skill_gap': skill_gap(profile),
         },
     )
+
+
+def read_new_resume(profile, next_url):
+    """Đọc CV vừa tải lên rồi chuyển sang trang xem lại gợi ý."""
+    analyze_profile_resume(profile)
+    return redirect(f"{reverse('accounts:cv_review')}?{urlencode({'next': next_url})}")
+
+
+def safe_next(request, default):
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+    if url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        return next_url
+    return default
+
+
+@role_required(User.Role.STUDENT)
+def cv_review(request):
+    """Xem lại thông tin đọc được từ CV, chọn mục nào đưa vào hồ sơ, và các điểm CV cần cải thiện."""
+    profile = get_student_profile(request.user)
+    analysis = getattr(profile, 'cv_analysis', None)
+    next_url = safe_next(request, reverse('accounts:student_profile'))
+    if not analysis or not analysis.is_current:
+        if not profile.resume:
+            messages.info(request, 'Bạn chưa tải CV lên.')
+            return redirect('accounts:student_profile')
+        analysis = analyze_profile_resume(profile)
+
+    form = CVReviewForm(profile, analysis.extracted, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        updated = form.apply()
+        if updated:
+            messages.success(request, f'Đã cập nhật {updated} mục trong hồ sơ từ CV.')
+        return redirect(next_url)
+
+    return render(
+        request,
+        'accounts/cv_review.html',
+        {'analysis': analysis, 'form': form, 'next_url': next_url},
+    )
+
+
+@require_POST
+@role_required(User.Role.STUDENT)
+def cv_analyze(request):
+    """Đọc lại CV hiện tại (VD: sau khi bộ đọc được cải tiến)."""
+    profile = get_student_profile(request.user)
+    if not profile.resume:
+        messages.info(request, 'Bạn chưa tải CV lên.')
+        return redirect('accounts:student_profile')
+    return read_new_resume(profile, reverse('accounts:student_profile'))
+
+
+@require_POST
+@role_required(User.Role.STUDENT)
+def add_profile_skill(request, skill_id):
+    """Thêm nhanh một kỹ năng được gợi ý vào hồ sơ."""
+    profile = get_student_profile(request.user)
+    skill = get_object_or_404(Skill, pk=skill_id)
+    profile.skills.add(skill)
+    messages.success(request, f'Đã thêm kỹ năng "{skill.name}" vào hồ sơ.')
+    return redirect(safe_next(request, reverse('accounts:student_profile')))
 
 
 @roles_required(User.Role.STUDENT, User.Role.EMPLOYER)
@@ -225,6 +296,8 @@ def onboarding(request, step=1):
     )
     if request.method == 'POST' and form.is_valid():
         form.save()
+        if 'resume' in getattr(form, 'changed_data', ()) and user.role == User.Role.STUDENT:
+            return read_new_resume(instance, next_url)
         return redirect(next_url)
 
     context.update(form=form, current=current)

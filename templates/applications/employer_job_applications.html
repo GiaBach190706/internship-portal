@@ -56,7 +56,17 @@
                                     <div class="d-flex align-items-center gap-2">
                                         {% if application.student.student_profile %}
                                             <span class="portal-mini-avatar">{{ application.student.student_profile.full_name|slice:":1"|upper }}</span>
-                                            <span class="fw-semibold">{{ application.student.student_profile.full_name }}</span>
+                                            <div style="min-width:0">
+                                                <div class="fw-semibold">{{ application.student.student_profile.full_name }}</div>
+                                                {% with student_profile=application.student.student_profile %}
+                                                    {% if student_profile.academic_year or student_profile.certificates %}
+                                                        <div class="small portal-muted">{% if student_profile.academic_year %}{{ student_profile.get_academic_year_display }}{% endif %}{% if student_profile.academic_year and student_profile.certificates %} · {% endif %}{{ student_profile.certificates }}</div>
+                                                    {% endif %}
+                                                    {% with skills=student_profile.skills.all %}
+                                                        {% if skills %}<div class="small text-primary portal-clamp-1">{% for skill in skills|slice:":4" %}{{ skill.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if skills|length > 4 %} +{{ skills|length|add:"-4" }}{% endif %}</div>{% endif %}
+                                                    {% endwith %}
+                                                {% endwith %}
+                                            </div>
                                         {% else %}
                                             <span class="portal-mini-avatar">{{ application.student.username|slice:":1"|upper }}</span>
                                             <span class="fw-semibold">{{ application.student.username }}</span>

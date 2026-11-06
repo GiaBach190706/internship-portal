@@ -1,9 +1,13 @@
+import mimetypes
+import os
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.views import LoginView
 from django.db import transaction
 from urllib.parse import urlencode, urlsplit
 
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -225,6 +229,23 @@ def cv_review(request):
         request,
         'accounts/cv_review.html',
         {'analysis': analysis, 'form': form, 'next_url': next_url},
+    )
+
+
+@role_required(User.Role.STUDENT)
+def my_resume(request):
+    """Sinh viên xem lại CV của chính mình: PDF mở ngay trên trình duyệt, DOC/DOCX thì tải về."""
+    profile = get_student_profile(request.user)
+    if not profile.resume:
+        raise Http404('Bạn chưa tải CV lên.')
+    stored_name = os.path.basename(profile.resume.name)
+    filename = profile.resume_original_name or stored_name
+    content_type = mimetypes.guess_type(stored_name)[0] or 'application/octet-stream'
+    return FileResponse(
+        profile.resume.open('rb'),
+        as_attachment=content_type != 'application/pdf',
+        filename=filename,
+        content_type=content_type,
     )
 
 

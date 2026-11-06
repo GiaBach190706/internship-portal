@@ -169,9 +169,10 @@ def student_profile(request):
     )
     if request.method == 'POST' and form.is_valid():
         form.save()
-        messages.success(request, 'Đã cập nhật hồ sơ sinh viên.')
         if 'resume' in form.changed_data:
+            messages.success(request, f'Đã thay CV mới "{profile.resume_original_name}" và đọc xong nội dung.')
             return read_new_resume(profile, reverse('accounts:student_profile'))
+        messages.success(request, 'Đã cập nhật hồ sơ sinh viên.')
         return redirect('accounts:student_profile')
 
     analysis = getattr(profile, 'cv_analysis', None)

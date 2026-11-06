@@ -5,6 +5,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
 from django.templatetags.static import static
+from django.utils import timezone
 
 from accounts.models import StudentProfile, User
 from jobs.forms import (
@@ -219,6 +220,13 @@ class ResumeFieldMixin:
                 )
 
         return resume
+
+    def save(self, commit=True):
+        # File được lưu với tên ngẫu nhiên; giữ tên gốc và thời điểm tải để sinh viên nhận ra CV nào.
+        if 'resume' in self.changed_data and self.cleaned_data.get('resume'):
+            self.instance.resume_original_name = self.cleaned_data['resume'].name[:255]
+            self.instance.resume_uploaded_at = timezone.now()
+        return super().save(commit)
 
 
 CONTACT_FIELDS = ('phone', 'certificates', 'experience')

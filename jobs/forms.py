@@ -6,13 +6,16 @@ from django.core.exceptions import ValidationError
 from django.templatetags.static import static
 from django.utils import timezone
 
+from .classification import match_group
 from .models import (
     CATEGORY_SKILL_GROUPS,
     COMMON_SKILL_GROUPS,
     Category,
     Company,
     Job,
+    JobGroup,
     Skill,
+    grouped_job_group_choices,
     grouped_skill_choices,
 )
 
@@ -204,6 +207,7 @@ class JobForm(SkillInputMixin, forms.ModelForm):
         fields = (
             'title',
             'category',
+            'group',
             'job_type',
             'work_mode',
             'salary_min',
@@ -234,6 +238,10 @@ class JobForm(SkillInputMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['category'].required = True
+        group = self.fields['group']
+        group.choices = [('', 'Tự gợi ý theo tiêu đề')] + grouped_job_group_choices()
+        group.help_text = 'Không bắt buộc. Để trống, hệ thống sẽ tự chọn nhóm phù hợp với tiêu đề tin.'
+        group.widget.attrs['data-filter-by'] = 'id_category'
 
     def clean_deadline(self):
         deadline = self.cleaned_data['deadline']
@@ -247,6 +255,14 @@ class JobForm(SkillInputMixin, forms.ModelForm):
         salary_max = cleaned_data.get('salary_max')
         if salary_min and salary_max and salary_min > salary_max:
             self.add_error('salary_max', 'Mức lương tối đa phải lớn hơn hoặc bằng mức tối thiểu.')
+
+        category, group = cleaned_data.get('category'), cleaned_data.get('group')
+        if group and category and group.category_id != category.pk:
+            self.add_error('group', f'Nhóm "{group.name}" không thuộc ngành nghề {category.name}.')
+        elif not group and category and cleaned_data.get('title'):
+            slug, group_category = match_group(cleaned_data['title'], category.slug)
+            if slug and group_category == category.slug:
+                cleaned_data['group'] = JobGroup.objects.filter(slug=slug).first()
         return cleaned_data
 
     def _save_m2m(self):

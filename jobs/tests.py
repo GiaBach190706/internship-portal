@@ -1778,3 +1778,115 @@ class MatchRankingTests(TestCase):
         self.assertGreater(jobs[0].match.percent, jobs[1].match.percent)
         self.assertEqual(response.context['page_obj'].paginator.count, 13)
         self.assertEqual(jobs[0].company.name, 'Cong ty')
+
+
+class JobGroupTests(TestCase):
+    def setUp(self):
+        self.employer = User.objects.create_user('employer', password='Safe-password-2026', role=User.Role.EMPLOYER)
+        self.company = Company.objects.create(employer=self.employer, name='Cong ty')
+
+    def make_job(self, title, group_slug=None, **fields):
+        from .models import JobGroup
+
+        group = JobGroup.objects.get(slug=group_slug) if group_slug else None
+        return Job.objects.create(
+            company=self.company, title=title, description='x', requirements='x', location='Hà Nội',
+            deadline=timezone.localdate() + timedelta(days=5), group=group,
+            category=group.category if group else fields.pop('category', None), **fields,
+        )
+
+    def test_groups_are_created_from_the_catalog(self):
+        from .job_groups import JOB_GROUPS
+        from .models import JobGroup
+
+        self.assertEqual(JobGroup.objects.count(), len(JOB_GROUPS))
+        self.assertEqual(JobGroup.objects.get(slug='ke-toan-thue').category.slug, 'ke-toan')
+
+    def test_title_decides_group_and_fixes_wrong_dataset_category(self):
+        from .classification import match_group
+
+        # Bộ dữ liệu gán tin bán phần mềm vào CNTT: tiêu đề cho thấy đây là việc kinh doanh.
+        self.assertEqual(
+            match_group('Nhân Viên Kinh Doanh Phần Mềm', 'cong-nghe-thong-tin'),
+            ('nhan-vien-kinh-doanh', 'kinh-doanh'),
+        )
+        self.assertEqual(match_group('Kế Toán Bán Hàng', 'ke-toan'), ('ke-toan-ban-hang', 'ke-toan'))
+        self.assertEqual(match_group('Lập Trình Máy CNC'), ('co-khi', 'san-xuat-ky-thuat'))
+        self.assertEqual(match_group('Thực Tập Sinh Tester'), ('tester-qa', 'cong-nghe-thong-tin'))
+        # Ghi chú trong ngoặc không quyết định nhóm; "ít" bỏ dấu không bị hiểu là "IT".
+        self.assertEqual(
+            match_group('Content Creator (Biết Tiếng Trung)'), ('content-marketing', 'marketing'),
+        )
+        self.assertEqual(match_group('Nhân Viên Văn Phòng Ít Kinh Nghiệm')[0], 'hanh-chinh-van-phong')
+        self.assertEqual(match_group('Thực Tập Sinh'), (None, None))
+
+    def test_job_list_filters_by_group_and_search_matches_group_name(self):
+        self.make_job('Ke toan thue A', 'ke-toan-thue')
+        self.make_job('Ke toan kho B', 'ke-toan-kho')
+
+        response = self.client.get(reverse('jobs:job_list'), {'group': 'ke-toan-thue'})
+        self.assertContains(response, 'Ke toan thue A')
+        self.assertNotContains(response, 'Ke toan kho B')
+        self.assertContains(response, 'name="group"')
+        self.assertContains(response, '<optgroup label="Kế toán">', html=False)
+
+        search = self.client.get(reverse('jobs:job_list'), {'q': 'Kế toán kho'})
+        self.assertContains(search, 'Ke toan kho B')
+
+    def test_detail_shows_group_and_similar_jobs(self):
+        job = self.make_job('Tester A', 'tester-qa')
+        self.make_job('Tester B', 'tester-qa')
+        self.make_job('Backend C', 'lap-trinh-backend')
+
+        response = self.client.get(reverse('jobs:job_detail', args=[job.pk]))
+
+        self.assertContains(response, 'Việc làm tương tự')
+        self.assertContains(response, 'Tester B')
+        self.assertNotContains(response, 'Backend C')
+        self.assertEqual([other.title for other in response.context['similar_jobs']], ['Tester B'])
+        self.assertContains(response, '?group=tester-qa')
+
+    def test_employer_form_suggests_group_and_rejects_group_of_other_category(self):
+        from .forms import JobForm
+        from .models import JobGroup
+
+        data = {
+            'title': 'Thực tập sinh Kế toán thuế',
+            'category': Category.objects.get(slug='ke-toan').pk,
+            'job_type': Job.JobType.INTERNSHIP,
+            'work_mode': Job.WorkMode.ONSITE,
+            'experience': Job.Experience.NONE,
+            'education': Job.Education.NONE,
+            'description': 'x',
+            'requirements': 'x',
+            'location': 'Hà Nội',
+            'deadline': (timezone.localdate() + timedelta(days=5)).isoformat(),
+        }
+        form = JobForm(data)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['group'].slug, 'ke-toan-thue')
+
+        wrong = JobForm({**data, 'group': JobGroup.objects.get(slug='tester-qa').pk})
+        self.assertFalse(wrong.is_valid())
+        self.assertIn('group', wrong.errors)
+
+    def test_classify_jobs_regroups_imported_jobs_but_keeps_admin_edits(self):
+        imported = self.make_job(
+            'Nhân Viên Kinh Doanh Phần Mềm', category=Category.objects.get(slug='cong-nghe-thong-tin'),
+            source='vietjobs', source_id='1', classified_by='rule',
+            raw_data={'category': 'công_nghệ_thông_tin_kỹ_thuật_số', 'technical_skills': ['Excel']},
+        )
+        edited = self.make_job(
+            'Nhân Viên Kinh Doanh', 'tester-qa', source='vietjobs', source_id='2', classified_by='admin',
+        )
+        manual = self.make_job('Kế Toán Kho', category=Category.objects.get(slug='ke-toan'))
+
+        call_command('classify_jobs', stdout=StringIO())
+
+        imported.refresh_from_db()
+        edited.refresh_from_db()
+        manual.refresh_from_db()
+        self.assertEqual((imported.category.slug, imported.group.slug), ('kinh-doanh', 'nhan-vien-kinh-doanh'))
+        self.assertEqual(list(imported.skills.values_list('name', flat=True)), ['Excel'])
+        self.assertEqual(edited.group.slug, 'tester-qa')
+        self.assertEqual(manual.group.slug, 'ke-toan-kho')

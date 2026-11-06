@@ -64,6 +64,20 @@
                     </div>
 
                     <div class="portal-field">
+                        <label for="id_group">Nhóm công việc</label>
+                        <select name="group" id="id_group" form="job-filter" data-filter-by="id_category">
+                            <option value="">Tất cả nhóm công việc</option>
+                            {% for category_name, groups in job_groups %}
+                                <optgroup label="{{ category_name }}">
+                                    {% for slug, name in groups %}
+                                        <option value="{{ slug }}" {% if selected_group == slug %}selected{% endif %}>{{ name }}</option>
+                                    {% endfor %}
+                                </optgroup>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="portal-field">
                         <label for="id_job_type">Loại công việc</label>
                         <select name="job_type" id="id_job_type" form="job-filter">
                             <option value="">Tất cả loại công việc</option>

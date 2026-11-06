@@ -2100,3 +2100,17 @@ select.portal-input {
 .portal-hero .portal-home-menu {
     color: var(--portal-ink);
 }
+
+/* Việc làm tương tự (trang chi tiết tin) */
+.portal-similar-jobs {
+    list-style: none;
+    margin: 0 0 .75rem;
+    padding: 0;
+}
+
+.portal-similar-jobs li {
+    padding: .6rem 0;
+    border-bottom: 1px solid var(--portal-border);
+}
+
+.portal-similar-jobs li:first-child { padding-top: 0; }

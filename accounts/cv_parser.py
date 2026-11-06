@@ -7,6 +7,7 @@ Kết quả chỉ là gợi ý: hồ sơ chỉ thay đổi khi sinh viên xác n
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 
@@ -118,9 +119,49 @@ def extract_text(file, name):
             return 'unsupported', '', 0
     except Exception:  # file hỏng/lạ: không để lỗi làm hỏng trang
         return 'error', '', 0
+    text = clean_extracted_text(text)
     if not looks_readable(text):
         return 'no_text', text, pages
     return 'ok', text, pages
+
+
+def is_mark_only(line):
+    """Dòng chỉ gồm dấu thanh/dấu mũ rời (PDF Canva hay tách dấu xuống dòng riêng)."""
+    stripped = line.strip()
+    return bool(stripped) and all(unicodedata.combining(char) for char in stripped.replace(' ', ''))
+
+
+def unspace_line(line):
+    """'K I N H  N G H I E ̣ ̂ M' -> 'KINH NGHIỆM': chữ giãn cách (letter-spacing) khi lấy ra từ PDF
+    thành từng ký tự cách nhau 1 dấu cách, các từ cách nhau từ 2 dấu cách trở lên."""
+    tokens = line.split()
+    if len(tokens) < 3:
+        return line
+    single = sum(1 for token in tokens if len(token) == 1 or all(unicodedata.combining(c) for c in token))
+    if single / len(tokens) < 0.7:
+        return line
+    words = re.split(r' {2,}', line.strip())
+    return ' '.join(word.replace(' ', '') for word in words)
+
+
+def clean_extracted_text(text):
+    """Sửa chữ lấy từ PDF thiết kế (Canva...): ghép dấu rời vào chữ, bỏ giãn cách, chuẩn hóa Unicode."""
+    lines = text.splitlines()
+    merged = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        # "Đ Ô" / "́" / "I  T Ư Ợ N G": dấu nằm riêng một dòng -> ghép 3 dòng thành một từ.
+        while index + 1 < len(lines) and is_mark_only(lines[index + 1]):
+            line += lines[index + 1].strip()
+            index += 1
+            if index + 1 < len(lines):
+                following = lines[index + 1]
+                line += ('  ' + following.lstrip()) if following.startswith(' ') else following
+                index += 1
+        merged.append(line)
+        index += 1
+    return unicodedata.normalize('NFC', '\n'.join(unspace_line(line) for line in merged))
 
 
 def looks_readable(text):
@@ -176,6 +217,10 @@ def split_sections(text):
                  if any(key == title or key.startswith(title + ' ') for title in titles)),
                 None,
             )
+            # Dòng viết HOA ngắn là tiêu đề của mục khác (VD: "ĐỐI TƯỢNG DẠY HỌC"): kết thúc mục đang đọc.
+            letters = [char for char in line if char.isalpha()]
+            if not heading and len(letters) >= 4 and all(char.isupper() for char in letters):
+                heading = 'other'
         if heading:
             current = heading
             sections.setdefault(current, [])
@@ -213,7 +258,7 @@ class RuleCVParser:
         sections = split_sections(text)
         normalized = normalize_text(text)
         education = sections.get('education', '') or text
-        data = CVData(sections=sorted(key for key, value in sections.items() if key != 'header'))
+        data = CVData(sections=sorted(key for key in sections if key not in ('header', 'other')))
 
         email = EMAIL.search(text)
         data.email = email.group(0) if email else ''

@@ -868,3 +868,44 @@ class SkillGapTests(TestCase):
 
         self.assertEqual([skill.name for skill in response.context['missing_skills']], ['Phần mềm MISA'])
         self.assertContains(response, 'Hồ sơ của bạn chưa có')
+
+
+class CanvaTextCleanupTests(TestCase):
+    def test_letter_spaced_text_and_detached_marks_are_rejoined(self):
+        from .cv_parser import clean_extracted_text
+
+        raw = '\n'.join([
+            'K I N H  N G H I E ̣ ̂ M  L À M  V I E ̣ ̂ C',
+            'H O ̣ C  V Â',
+            '́',
+            'N',
+            'Đ Ô',
+            '̃',
+            ' G I A  B Á C H',
+            'd o g i a b a c h @ g m a i l . c o m',
+            'Lớp 10: 9.7',
+        ])
+
+        self.assertEqual(clean_extracted_text(raw).splitlines(), [
+            'KINH NGHIỆM LÀM VIỆC', 'HỌC VẤN', 'ĐỖ GIA BÁCH', 'dogiabach@gmail.com', 'Lớp 10: 9.7',
+        ])
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class ResumeOriginalNameTests(TestCase):
+    def test_upload_keeps_original_file_name_for_display(self):
+        student = User.objects.create_user('student', password='x', role=User.Role.STUDENT)
+        StudentProfile.objects.create(user=student, full_name='SV', school='DH', field_of_study='KT')
+        self.client.force_login(student)
+
+        response = self.client.post(reverse('accounts:student_profile'), {
+            'full_name': 'SV', 'school': 'DH', 'field_of_study': 'KT', 'skills': [],
+            'resume': SimpleUploadedFile('CV Nguyen Van A.docx', docx_bytes(CV_LINES)),
+        }, follow=True)
+
+        profile = StudentProfile.objects.get(user=student)
+        self.assertEqual(profile.resume_original_name, 'CV Nguyen Van A.docx')
+        self.assertIsNotNone(profile.resume_uploaded_at)
+        self.assertNotIn('CV Nguyen Van A', profile.resume.name)  # file trên đĩa vẫn tên ngẫu nhiên
+        self.assertContains(response, 'Đã thay CV mới')
+        self.assertContains(self.client.get(reverse('accounts:student_profile')), 'CV hiện tại: CV Nguyen Van A.docx')

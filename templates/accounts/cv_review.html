@@ -10,7 +10,7 @@
             </nav>
             <h1 class="h3 mb-1">Kết quả đọc CV</h1>
             <p class="portal-muted mb-4">
-                File: {{ analysis.resume_name|cut:"resumes/" }}{% if analysis.page_count %} · {{ analysis.page_count }} trang{% endif %}.
+                File: {{ analysis.profile.resume_original_name|default:"CV đã tải lên" }}{% if analysis.page_count %} · {{ analysis.page_count }} trang{% endif %}.
                 Hệ thống chỉ gợi ý; hồ sơ chỉ thay đổi ở những mục bạn chọn.
             </p>
 

@@ -71,6 +71,8 @@ class StudentProfile(models.Model):
         upload_to=student_resume_upload_to,
         blank=True,
     )
+    resume_original_name = models.CharField('tên file CV gốc', max_length=255, blank=True, default='')
+    resume_uploaded_at = models.DateTimeField('thời điểm tải CV', null=True, blank=True)
     academic_year = models.CharField(
         'năm học',
         max_length=20,

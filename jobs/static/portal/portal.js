@@ -606,6 +606,28 @@
         });
     }
 
+    // Ô nhóm công việc chỉ hiện các nhóm thuộc ngành nghề đang chọn (optgroup trùng tên ngành).
+    function setupGroupFilters() {
+        document.querySelectorAll('select[data-filter-by]').forEach(function (select) {
+            var source = document.getElementById(select.getAttribute('data-filter-by'));
+            if (!source) { return; }
+
+            function update() {
+                var chosen = source.value ? source.options[source.selectedIndex].text.trim() : '';
+                select.querySelectorAll('optgroup').forEach(function (group) {
+                    var visible = !chosen || group.label === chosen;
+                    group.hidden = !visible;
+                    group.disabled = !visible;
+                });
+                var current = select.options[select.selectedIndex];
+                if (current && current.parentNode.disabled) { select.value = ''; }
+            }
+
+            source.addEventListener('change', update);
+            update();
+        });
+    }
+
     // Huy hiệu "Mới" / "Sắp hết hạn" tính theo ngày trên trình duyệt.
     function setupJobBadges() {
         var today = new Date();
@@ -644,6 +666,7 @@
         setupSkillPickers();
         setupSuggestInputs();
         setupCheckLimits();
+        setupGroupFilters();
         setupJobBadges();
         setupSaveButtons();
         setupCleanGetForms();

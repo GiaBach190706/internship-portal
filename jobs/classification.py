@@ -12,7 +12,12 @@ from django.conf import settings
 from django.utils.module_loading import import_string
 
 from .choices import Education, Experience, JobType, WorkMode
+from .job_groups import JOB_GROUPS
 from .locations import normalize_text
+
+# Điểm cộng khi nhóm khớp thuộc đúng lĩnh vực bộ dữ liệu đã gán (chỉ để phân xử khi hai nhóm
+# khớp gần ngang nhau; tiêu đề vẫn quyết định chính vì nhãn lĩnh vực của bộ dữ liệu hay sai).
+SAME_CATEGORY_BONUS = 5
 
 # Lĩnh vực của VietJobs -> (slug mặc định, [(từ khóa trong tiêu đề, slug thay thế)]).
 # Một số lĩnh vực của bộ dữ liệu gộp nhiều lĩnh vực của web nên tách tiếp theo tiêu đề.
@@ -191,7 +196,8 @@ class Classification:
     work_mode: str
     experience: str
     education: str
-    confidence: int  # 0..100, độ tin cậy của phần lĩnh vực
+    confidence: int  # 0..100, độ tin cậy của phần lĩnh vực / nhóm
+    group_slug: str | None = None
     classified_by: str = 'rule'
 
 
@@ -206,11 +212,39 @@ def contains_any(text, keywords):
     return any(keyword in padded for keyword in padded_keywords(tuple(keywords)))
 
 
+@lru_cache(maxsize=1)
+def group_rules():
+    """[(từ khóa có đệm khoảng trắng, độ dài, slug nhóm, slug lĩnh vực)]."""
+    return [
+        (f' {normalize_text(keyword)} ', len(normalize_text(keyword)), slug, category_slug)
+        for category_slug, slug, _, keywords in JOB_GROUPS
+        for keyword in keywords
+    ]
+
+
+def match_group(title, base_category=None):
+    """Nhóm công việc theo tiêu đề: từ khóa khớp dài nhất thắng. Trả về (slug nhóm, slug lĩnh vực)."""
+    title = re.sub(r'\([^)]*\)', ' ', title)  # "(Biết tiếng Trung)", "(N2, không cần KN)" chỉ là ghi chú
+    padded = f' {normalize_text(title)} '
+    best, best_score = (None, None), 0
+    for keyword, length, slug, category_slug in group_rules():
+        if keyword in padded:
+            score = length + (SAME_CATEGORY_BONUS if category_slug == base_category else 0)
+            if score > best_score:
+                best, best_score = (slug, category_slug), score
+    return best
+
+
 class RuleClassifier:
     def classify(self, record):
         title = normalize_text(record.title)
         category, confidence = self.category(record.source_category, title)
+        group, group_category = match_group(record.title, category)
+        if group:
+            confidence = 85 if group_category == category else 70
+            category = group_category
         return Classification(
+            group_slug=group,
             category_slug=category,
             skills=self.skills(record),
             job_type=self.job_type(record.contract_type, title),

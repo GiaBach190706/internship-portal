@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from .classification import JobRecord, get_classifier
 from .locations import split_provinces
-from .models import Category, Company, Job, Skill
+from .models import Category, Company, Job, JobGroup, Skill, sync_job_groups
 
 SOURCE = 'vietjobs'
 EMPLOYER_PREFIX = 'vj_company_'
@@ -96,6 +96,15 @@ def format_paragraph(text):
     return '\n'.join(part if part[:1] in '-•+*' else f'- {part}' for part in parts)
 
 
+def skill_texts_of(raw):
+    """Các danh sách kỹ năng của một tin (dòng CSV hoặc raw_data đã lưu)."""
+    return [
+        item
+        for key in ('technical_skills', 'soft_skills', 'languages_required')
+        for item in (raw.get(key) if isinstance(raw.get(key), list) else parse_list(raw.get(key, '')))
+    ]
+
+
 def is_student_suitable(row):
     if row['country'] != 'Việt Nam':
         return False
@@ -139,6 +148,8 @@ class Importer:
         self.limit = limit
         self.classifier = get_classifier()
         self.categories = {category.slug: category for category in Category.objects.all()}
+        sync_job_groups()
+        self.groups = {group.slug: group for group in JobGroup.objects.all()}
         self.skills = {skill.name: skill for skill in Skill.objects.all()}
         self.used_company_names = set(Company.objects.values_list('name', flat=True))
         self.stats = defaultdict(int)
@@ -146,11 +157,6 @@ class Importer:
     # ---------- Đọc và chuẩn hóa ----------
 
     def build_job(self, number, row):
-        skill_texts = (
-            parse_list(row['technical_skills'])
-            + parse_list(row['soft_skills'])
-            + parse_list(row['languages_required'])
-        )
         qualifications = parse_list(row['qualifications'])
         result = self.classifier.classify(JobRecord(
             title=row['job_title'],
@@ -160,7 +166,7 @@ class Importer:
             contract_type=row['contract_type'],
             experience=row['experience_required'],
             qualifications=qualifications,
-            skill_texts=skill_texts,
+            skill_texts=skill_texts_of(row),
             working_hours=row['working_hours'],
         ))
         provinces, _ = split_provinces(row['location'])
@@ -173,6 +179,7 @@ class Importer:
         job = Job(
             title=row['job_title'].strip()[:255],
             category=self.categories.get(result.category_slug),
+            group=self.groups.get(result.group_slug),
             description=format_paragraph(row['description']) or row['job_title'],
             requirements=format_paragraph(row['requirements_text']) or '- ' + '\n- '.join(qualifications),
             benefits='\n'.join(f'- {item}' for item in benefits),

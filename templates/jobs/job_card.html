@@ -40,7 +40,7 @@
     <div class="d-flex align-items-center justify-content-between mt-auto pt-3">
         <span class="small portal-muted">
             <i class="bi bi-calendar-event me-1"></i>Hạn nộp: {{ job.deadline|date:"d/m/Y" }}
-            {% if job.category %}<span class="d-none d-sm-inline"> · {{ job.category.name }}</span>{% endif %}
+            {% if job.group %}<span class="d-none d-sm-inline"> · {{ job.group.name }}</span>{% elif job.category %}<span class="d-none d-sm-inline"> · {{ job.category.name }}</span>{% endif %}
         </span>
         <a href="{% url 'jobs:job_detail' job.pk %}" class="btn btn-sm btn-outline-primary">Xem chi tiết</a>
     </div>

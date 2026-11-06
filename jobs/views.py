@@ -17,7 +17,16 @@ from accounts.models import StudentProfile, User
 from .forms import CompanyForm, JobForm
 from .locations import resolve_location
 from .matching import StudentMatcher
-from .models import Category, Company, Job, SavedJob, Skill, grouped_skill_choices
+from .models import (
+    Category,
+    Company,
+    Job,
+    JobGroup,
+    SavedJob,
+    Skill,
+    grouped_job_group_choices,
+    grouped_skill_choices,
+)
 
 SALARY_FILTERS = (
     ('3', 'Từ 3 triệu'),
@@ -51,6 +60,8 @@ def search_suggestions(request):
         add(title, 'Vị trí')
     for name in Category.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
         add(name, 'Ngành nghề')
+    for name in JobGroup.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
+        add(name, 'Nhóm công việc')
     for name in Skill.objects.filter(jobs__in=jobs).values_list('name', flat=True).distinct():
         add(name, 'Kỹ năng')
     companies = (
@@ -117,7 +128,7 @@ def home_page(request):
     matcher = student_matcher(request.user)
     can_match = bool(matcher and matcher.can_match)
     latest_jobs = list(
-        jobs.select_related('company', 'category')
+        jobs.select_related('company', 'category', 'group')
         .prefetch_related('skills')
         .order_by('-created_at')[:9]
     )
@@ -137,7 +148,7 @@ def home_page(request):
             pk for pk, percent in ranked if percent >= MIN_MATCH_PERCENT_ON_HOME
         ][:MATCHED_JOBS_ON_HOME]
         matched_jobs = matcher.score_jobs(jobs_in_order(
-            jobs.select_related('company', 'category').prefetch_related('skills'),
+            jobs.select_related('company', 'category', 'group').prefetch_related('skills'),
             top_ids,
         ))
     return render(
@@ -174,10 +185,11 @@ def home_page(request):
 def job_list(request):
     jobs = (
         open_jobs()
-        .select_related('company', 'category')
+        .select_related('company', 'category', 'group')
         .prefetch_related('skills')
     )
     category_slug = request.GET.get('category', '').strip()
+    group_slug = request.GET.get('group', '').strip()
     job_type = request.GET.get('job_type', '').strip()
     work_mode = request.GET.get('work_mode', '').strip()
     location = request.GET.get('location', '').strip()
@@ -191,6 +203,8 @@ def job_list(request):
 
     if category_slug:
         jobs = jobs.filter(category__slug=category_slug)
+    if group_slug:
+        jobs = jobs.filter(group__slug=group_slug)
     if job_type in Job.JobType.values:
         jobs = jobs.filter(job_type=job_type)
     if work_mode in Job.WorkMode.values:
@@ -223,6 +237,7 @@ def job_list(request):
             | Q(location__icontains=search_query)
             | Q(company__name__icontains=search_query)
             | Q(category__name__icontains=search_query)
+            | Q(group__name__icontains=search_query)
             | Q(skills__name__icontains=search_query)
         )
 
@@ -255,6 +270,8 @@ def job_list(request):
             'jobs': page_obj.object_list,
             'page_obj': page_obj,
             'categories': Category.objects.all(),
+            'job_groups': grouped_job_group_choices('slug'),
+            'selected_group': group_slug,
             'skill_groups': grouped_skill_choices(),
             'job_types': Job.JobType.choices,
             'work_modes': Job.WorkMode.choices,
@@ -275,9 +292,25 @@ def job_list(request):
     )
 
 
+SIMILAR_JOBS = 5
+
+
+def similar_jobs(job):
+    """Tin cùng nhóm công việc (hoặc cùng lĩnh vực nếu tin chưa có nhóm), mới nhất trước."""
+    if job.group_id:
+        jobs = open_jobs().filter(group_id=job.group_id)
+    elif job.category_id:
+        jobs = open_jobs().filter(category_id=job.category_id)
+    else:
+        return []
+    return list(
+        jobs.exclude(pk=job.pk).select_related('company').order_by('-created_at')[:SIMILAR_JOBS]
+    )
+
+
 def job_detail(request, pk):
     job = get_object_or_404(
-        open_jobs().select_related('company', 'category').prefetch_related('skills'),
+        open_jobs().select_related('company', 'category', 'group').prefetch_related('skills'),
         pk=pk,
     )
     application = profile = match = None
@@ -301,6 +334,7 @@ def job_detail(request, pk):
             'is_student': is_student,
             'match': match,
             'match_prompt': is_student and not (matcher and matcher.can_match),
+            'similar_jobs': similar_jobs(job),
         },
     )
 

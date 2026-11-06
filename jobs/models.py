@@ -32,6 +32,51 @@ class Category(models.Model):
         return self.name
 
 
+class JobGroup(models.Model):
+    """Nhóm công việc trong một lĩnh vực (VD: Kế toán -> Kế toán thuế). Danh sách gốc: jobs/job_groups.py."""
+
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.CASCADE,
+        related_name='groups',
+        verbose_name='lĩnh vực',
+    )
+    name = models.CharField('nhóm công việc', max_length=100)
+    slug = models.SlugField('đường dẫn', max_length=120, unique=True)
+    position = models.PositiveSmallIntegerField('thứ tự', default=0)
+
+    class Meta:
+        ordering = ['category__name', 'position', 'name']
+        verbose_name = 'nhóm công việc'
+        verbose_name_plural = 'nhóm công việc'
+
+    def __str__(self):
+        return self.name
+
+
+def grouped_job_group_choices(value_field='pk'):
+    """[(tên lĩnh vực, [(giá trị, tên nhóm), ...]), ...] để hiển thị nhóm công việc theo optgroup."""
+    choices = {}
+    for group in JobGroup.objects.select_related('category').order_by('category__name', 'position'):
+        choices.setdefault(group.category.name, []).append((getattr(group, value_field), group.name))
+    return list(choices.items())
+
+
+def sync_job_groups(category_model=None, group_model=None):
+    """Tạo/cập nhật nhóm công việc theo jobs/job_groups.py (dùng được trong migration)."""
+    from .job_groups import JOB_GROUPS
+
+    category_model = category_model or Category
+    group_model = group_model or JobGroup
+    categories = {category.slug: category for category in category_model.objects.all()}
+    for position, (category_slug, slug, name, _) in enumerate(JOB_GROUPS):
+        if category_slug in categories:
+            group_model.objects.update_or_create(
+                slug=slug,
+                defaults={'category': categories[category_slug], 'name': name, 'position': position},
+            )
+
+
 class Skill(models.Model):
     class Group(models.TextChoices):
         SOFT = 'soft', 'Kỹ năng mềm'
@@ -209,6 +254,14 @@ class Job(models.Model):
         blank=True,
         related_name='jobs',
         verbose_name='ngành nghề',
+    )
+    group = models.ForeignKey(
+        JobGroup,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='jobs',
+        verbose_name='nhóm công việc',
     )
     title = models.CharField('tiêu đề', max_length=255)
     description = models.TextField('mô tả')

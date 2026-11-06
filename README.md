@@ -91,9 +91,9 @@ python manage.py clear_demo_data --yes          # không hỏi xác nhận
   - Số liệu tổng quan, ngành nghề nổi bật, việc làm mới nhất.
   - Với sinh viên: thêm mục **Việc làm phù hợp với bạn**.
 - **Danh sách việc làm `/jobs/`:**
-  - Lọc theo ngành nghề, loại công việc, hình thức, địa điểm, kỹ năng, mức lương và **kinh nghiệm**. Phân trang 10 tin/trang.
+  - Lọc theo ngành nghề, **nhóm công việc**, loại công việc, hình thức, địa điểm, kỹ năng, mức lương và **kinh nghiệm**. Phân trang 10 tin/trang.
   - Sắp xếp theo mới nhất, hạn nộp gần nhất, hoặc **phù hợp nhất** (chỉ hiện với sinh viên).
-- **Chi tiết tin `/jobs/<id>/`:** mô tả, yêu cầu, **quyền lợi**, kỹ năng, kinh nghiệm, trình độ, thời gian làm việc. Sinh viên thấy thêm % phù hợp và lý do.
+- **Chi tiết tin `/jobs/<id>/`:** mô tả, yêu cầu, **quyền lợi**, kỹ năng, nhóm công việc, kinh nghiệm, trình độ, thời gian làm việc, và mục **Việc làm tương tự** (cùng nhóm công việc). Sinh viên thấy thêm % phù hợp và lý do.
 - **Đăng ký `/register/`:** sau khi đăng ký, người dùng được đưa vào **onboarding** `/onboarding/` để điền hồ sơ theo từng bước. Menu tài khoản hiển thị "Hoàn thiện hồ sơ X%".
 - **Hồ sơ `/profile/`:**
   - Thông tin cá nhân: trường, ngành học, năm học (trường và ngành chọn từ danh sách gợi ý).
@@ -107,7 +107,7 @@ python manage.py clear_demo_data --yes          # không hỏi xác nhận
 ### Nhà tuyển dụng
 
 - **Quản lý tin `/jobs/manage/`:** thêm, sửa, xóa, ẩn/hiện tin. Chỉ thao tác được với tin của công ty mình. Form đăng tin gồm:
-  - ngành nghề, loại công việc (Thực tập / Bán thời gian / Toàn thời gian / Cộng tác viên/Thời vụ), hình thức,
+  - ngành nghề, nhóm công việc (không bắt buộc; để trống thì hệ thống tự chọn theo tiêu đề), loại công việc (Thực tập / Bán thời gian / Toàn thời gian / Cộng tác viên/Thời vụ), hình thức,
   - kinh nghiệm, trình độ học vấn,
   - khoảng lương, địa điểm (nhiều tỉnh cách nhau bằng dấu phẩy), thời gian làm việc, hạn nộp,
   - mô tả, yêu cầu, quyền lợi, kỹ năng.
@@ -147,11 +147,25 @@ File `jobs/matching.py`. Mỗi tiêu chí có trọng số; tổng điểm đư�
 
 File `jobs/classification.py`. Bộ phân loại mặc định `RuleClassifier` dùng luật từ khóa:
 
-- **Lĩnh vực:** quy 16 lĩnh vực của VietJobs về 19 lĩnh vực của web. Lĩnh vực gộp được tách tiếp theo tiêu đề, ví dụ "Kế toán" tách khỏi "Tài chính - Ngân hàng".
+- **Nhóm công việc:** 84 nhóm nằm dưới 19 lĩnh vực, ví dụ Kế toán → Kế toán thuế, Kế toán kho; Công nghệ thông tin → Lập trình Backend, Tester. Danh sách nhóm và từ khóa nằm trong `jobs/job_groups.py`.
+  - Nhóm được chọn theo **tiêu đề tin**: từ khóa khớp dài nhất (cụ thể nhất) thắng.
+  - Phần trong ngoặc của tiêu đề, như "(Biết tiếng Trung)", được bỏ qua.
+  - Lĩnh vực của tin đi theo nhóm. Nhờ vậy các tin bộ dữ liệu gán sai được sửa lại, ví dụ "Nhân viên kinh doanh phần mềm" bị xếp vào CNTT nay chuyển sang Kinh doanh.
+  - Lĩnh vực gốc của bộ dữ liệu chỉ dùng để phân xử khi hai nhóm khớp gần ngang nhau.
+  - Khoảng 94% tin nhập vào có nhóm công việc.
+- **Lĩnh vực** (khi tin không khớp nhóm nào): quy 16 lĩnh vực của VietJobs về 19 lĩnh vực của web.
 - **Kỹ năng:** dò theo nguyên từ, không phân biệt dấu, trong danh sách kỹ năng của tin.
 - **Loại công việc, kinh nghiệm, trình độ:** đọc từ các cột tương ứng của dữ liệu.
 
 Mỗi tin lưu `classified_by` (rule / ai / admin) và `classification_confidence` (độ tin cậy, 0–100).
+
+Sau khi sửa từ khóa hoặc danh sách nhóm, chạy lệnh sau để phân loại lại mà không cần nhập lại dữ liệu:
+
+```powershell
+python manage.py classify_jobs
+```
+
+Lệnh đồng bộ danh sách nhóm và tính lại lĩnh vực, nhóm, kỹ năng của tin nhập từ VietJobs (dựa trên dữ liệu gốc). Với tin nhà tuyển dụng tự đăng, lệnh chỉ gán nhóm còn trống trong đúng ngành nghề đã chọn. Tin admin đã sửa tay được giữ nguyên.
 
 Để dùng AI, viết một lớp có phương thức `classify(record) -> Classification` rồi đặt `JOB_CLASSIFIER = 'duong.dan.LopCuaBan'` trong settings. Lệnh nhập dữ liệu không cần sửa. Dữ liệu gốc trong `raw_data` cho phép phân loại lại bất cứ lúc nào.
 
@@ -173,7 +187,7 @@ Trang không đúng vai trò trả về lỗi 403. File CV không được phụ
 ## Ứng dụng và dữ liệu
 
 - `accounts`: tài khoản với vai trò sinh viên, nhà tuyển dụng hoặc quản trị viên; hồ sơ sinh viên; onboarding.
-- `jobs`: lĩnh vực, kỹ năng, công ty, tin tuyển dụng, tin đã lưu, % phù hợp, nhập và phân loại dữ liệu.
+- `jobs`: lĩnh vực, nhóm công việc, kỹ năng, công ty, tin tuyển dụng, tin đã lưu, % phù hợp, nhập và phân loại dữ liệu.
 - `applications`: đơn ứng tuyển và luồng trạng thái.
 
 ```text
@@ -185,6 +199,7 @@ User (nhà tuyển dụng)  1 ── 1 Company
 Company                * ── * Category (lĩnh vực hoạt động)
 Company                1 ── * Job
 Category               1 ── * Job (tin có thể chưa phân loại)
+Category               1 ── * JobGroup 1 ── * Job (nhóm công việc, có thể trống)
 Job                    * ── * Skill
 Job                    1 ── * Application * ── 1 User (sinh viên)
 ```

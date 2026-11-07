@@ -31,6 +31,7 @@ class User(AbstractUser):
         choices=Role.choices,
         default=Role.STUDENT,
     )
+    email_notifications = models.BooleanField('nhận thông báo qua email', default=True)
 
     def __str__(self):
         return self.username

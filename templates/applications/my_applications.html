@@ -27,7 +27,7 @@
                     </thead>
                     <tbody>
                         {% for application in applications %}
-                            <tr>
+                            <tr id="application-{{ application.pk }}">
                                 <td class="fw-semibold">
                                     {% if application.job.is_active %}
                                         <a href="{% url 'jobs:job_detail' application.job.pk %}" class="text-body">{{ application.job.title }}</a>
@@ -59,7 +59,7 @@
 
         <div class="d-md-none d-flex flex-column gap-3">
             {% for application in applications %}
-                <article class="portal-card p-3">
+                <article class="portal-card p-3" id="application-{{ application.pk }}-mobile">
                     <div class="d-flex justify-content-between gap-2 mb-2">
                         <h2 class="h6 mb-0">
                             {% if application.job.is_active %}

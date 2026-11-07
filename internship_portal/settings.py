@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'accounts',
     'jobs',
     'applications',
+    'notifications',
 ]
 
 MIDDLEWARE = [
@@ -92,6 +93,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'accounts.context_processors.profile_completion',
                 'jobs.context_processors.saved_jobs',
+                'notifications.context_processors.unread_notifications',
             ],
         },
     },
@@ -161,3 +163,24 @@ LOGIN_URL = 'accounts:login'
 
 # Trang báo lỗi CSRF bằng tiếng Việt (VD: form đăng nhập mở từ trước khi đăng nhập ở tab khác).
 CSRF_FAILURE_VIEW = 'accounts.views.csrf_failure'
+
+# Email: mặc định lưu thành file trong sent_emails/ (không cần mạng, mở ra xem khi demo).
+# Điền EMAIL_HOST_USER + EMAIL_HOST_PASSWORD (mật khẩu ứng dụng Gmail) vào .env để gửi email thật.
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '').strip()
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+    EMAIL_USE_TLS = True
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+    EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL',
+    f'Internship Portal <{EMAIL_HOST_USER or "no-reply@internship-portal.local"}>',
+)
+
+# Địa chỉ gốc của website, dùng để tạo link tuyệt đối trong email.
+SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')

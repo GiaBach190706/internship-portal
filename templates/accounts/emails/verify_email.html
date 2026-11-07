@@ -1,0 +1,8 @@
+{% extends "emails/base.html" %}
+{% block title %}Xác nhận email đăng ký{% endblock %}
+{% block heading %}Xác nhận email để kích hoạt tài khoản{% endblock %}
+{% block message %}Cảm ơn bạn đã đăng ký Internship Portal. Bấm nút bên dưới để xác nhận địa chỉ email này và bắt đầu sử dụng tài khoản. Link có hiệu lực trong {{ valid_hours }} giờ.{% endblock %}
+{% block action_url %}{{ verify_url }}{% endblock %}
+{% block action_label %}Xác nhận email{% endblock %}
+{% block after_action %}<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#6B7280">Nút không hoạt động? Copy link sau vào trình duyệt:<br><a href="{{ verify_url }}" style="color:#1D4ED8;word-break:break-all">{{ verify_url }}</a></p>{% endblock %}
+{% block footer %}Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email. Tài khoản sẽ không được kích hoạt.{% endblock %}

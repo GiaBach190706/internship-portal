@@ -36,12 +36,18 @@
                                 {% if form.non_field_errors %}
                                     <div class="portal-form-alert" role="alert">
                                         <i class="bi bi-exclamation-octagon-fill"></i>
-                                        <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+                                        <div>
+                                            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                                            {% if needs_verification %}<a href="{% url 'accounts:verification_sent' %}" class="fw-semibold">Gửi lại email xác nhận</a>{% endif %}
+                                        </div>
                                     </div>
                                 {% endif %}
                                 {% for field in form %}
                                     {% include "accounts/form_field.html" with field=field %}
                                 {% endfor %}
+                                <div class="text-end mb-2">
+                                    <a href="{% url 'accounts:password_reset' %}" class="small fw-semibold">Quên mật khẩu?</a>
+                                </div>
                                 <input type="hidden" name="next" value="{{ next }}">
                                 <button type="submit" class="btn btn-primary w-100 py-2 mt-2">
                                     <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập

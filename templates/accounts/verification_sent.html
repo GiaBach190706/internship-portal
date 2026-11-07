@@ -1,0 +1,29 @@
+{% extends "accounts/auth_simple.html" %}
+
+{% block title %}Kiểm tra email{% endblock %}
+{% block icon %}bi-envelope-check{% endblock %}
+
+{% block auth_body %}
+    <h1 class="h3 mb-2">Kiểm tra hộp thư của bạn</h1>
+    <p class="portal-muted">
+        Chúng tôi đã gửi link xác nhận tới <strong class="text-body">{{ pending_user.email }}</strong>.
+        Bấm vào link trong email để kích hoạt tài khoản <strong class="text-body">{{ pending_user.username }}</strong>. Link có hiệu lực {{ valid_hours }} giờ.
+    </p>
+    <ul class="small portal-muted ps-3 mb-4">
+        <li>Không thấy email? Hãy xem cả mục <strong>Spam</strong> hoặc <strong>Quảng cáo</strong>.</li>
+        <li>Nhập sai email? Hãy đăng ký lại với email đúng.</li>
+    </ul>
+    {% if saves_to_file %}
+        <div class="portal-form-alert is-info mb-4" role="note">
+            <i class="bi bi-info-circle-fill"></i>
+            <div>Chế độ demo: máy chủ chưa cấu hình Gmail nên email được lưu thành file trong thư mục <code>sent_emails/</code> của project. Mở file mới nhất và copy link xác nhận vào trình duyệt.</div>
+        </div>
+    {% endif %}
+    <form method="post" action="{% url 'accounts:resend_verification' %}" class="d-flex flex-column flex-sm-row gap-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary"{% if resend_wait %} disabled title="Đợi {{ resend_wait }} giây"{% endif %} data-resend-wait="{{ resend_wait }}">
+            <i class="bi bi-arrow-repeat me-1"></i>Gửi lại email{% if resend_wait %} ({{ resend_wait }}s){% endif %}
+        </button>
+        <a href="{% url 'accounts:login' %}" class="btn btn-soft">Về trang đăng nhập</a>
+    </form>
+{% endblock %}

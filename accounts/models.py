@@ -32,6 +32,8 @@ class User(AbstractUser):
         default=Role.STUDENT,
     )
     email_notifications = models.BooleanField('nhận thông báo qua email', default=True)
+    # Mặc định True cho tài khoản tạo bằng admin/lệnh; form đăng ký đặt False tới khi bấm link xác nhận.
+    email_verified = models.BooleanField('đã xác nhận email', default=True)
 
     def __str__(self):
         return self.username

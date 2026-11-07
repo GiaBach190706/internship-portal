@@ -198,6 +198,16 @@ File `accounts/cv_parser.py`, dùng thư viện `pypdf` và `python-docx` (có t
 
 Hệ thống chỉ lưu kết quả trích ra (model `CVAnalysis`), không lưu toàn văn CV. Để dùng AI đọc CV (đọc được cả CV dạng ảnh), viết một lớp có phương thức `parse(text) -> CVData` rồi đặt `CV_PARSER = 'duong.dan.LopCuaBan'` trong settings. Khi đó cần thêm bước xin sinh viên đồng ý gửi CV cho dịch vụ AI.
 
+## Tài khoản: xác nhận email, quên và đổi mật khẩu
+
+- **Đăng ký phải xác nhận email.** Sau khi đăng ký, hệ thống gửi link xác nhận (hiệu lực 24 giờ) và chưa cho đăng nhập. Bấm link thì tài khoản được kích hoạt, tự đăng nhập và chuyển tới các bước hoàn thiện hồ sơ. Nếu đăng nhập khi chưa xác nhận, trang đăng nhập báo lỗi kèm link "Gửi lại email xác nhận" (mỗi lần gửi lại cách nhau ít nhất 60 giây).
+- **Mỗi email chỉ dùng cho một tài khoản** (không phân biệt hoa thường). Tài khoản chưa xác nhận quá 24 giờ được giải phóng email: người khác đăng ký bằng email đó thì tài khoản cũ bị xóa, tránh việc "giữ chỗ" email của người khác.
+- Tài khoản tạo bằng `createsuperuser`, trang quản trị hoặc lệnh nhập dữ liệu được coi là đã xác nhận. Tài khoản có từ trước khi thêm tính năng này cũng vậy.
+- **Quên mật khẩu:** trang đăng nhập có link "Quên mật khẩu?". Nhập email, hệ thống gửi link đặt mật khẩu mới, dùng được một lần, hiệu lực 1 giờ (`PASSWORD_RESET_TIMEOUT`). Trang luôn báo cùng một câu dù email có tồn tại hay không, để không lộ email nào đã đăng ký. Đặt lại mật khẩu qua email cũng đánh dấu email là đã xác nhận.
+- **Đổi mật khẩu:** menu tài khoản → "Đổi mật khẩu" (`/password/change/`), cần nhập mật khẩu hiện tại; vẫn giữ trạng thái đăng nhập sau khi đổi.
+
+Khi chưa cấu hình Gmail, các email này cũng được lưu trong `sent_emails/`. Trang "Kiểm tra hộp thư" sẽ nhắc điều đó; mở file mới nhất và copy link vào trình duyệt.
+
 ## Thông báo và email
 
 Hệ thống tạo thông báo trong web (chuông 🔔 trên thanh menu, trang `/notifications/`) và gửi email kèm theo:
@@ -230,6 +240,8 @@ Hệ thống tạo thông báo trong web (chuông 🔔 trên thanh menu, trang `
 |---|---|
 | `/`, `/jobs/`, `/jobs/<id>/`, `/companies/<id>/`, `/jobs/suggestions/` | Mọi người. Nhà tuyển dụng/admin vào `/` được chuyển tới trang quản lý của mình |
 | `/register/`, `/login/` | Khách. Người đã đăng nhập được chuyển hướng |
+| `/verify-email/...`, `/password/reset/...` | Mọi người (link trong email) |
+| `/password/change/` | Người đã đăng nhập |
 | `/logout/` | POST |
 | `/onboarding/` | Sinh viên, nhà tuyển dụng |
 | `/profile/`, `/profile/cv/`, `/jobs/saved/`, `/jobs/<id>/save/`, `/jobs/<id>/apply/`, `/applications/`, `/applications/<id>/withdraw/` | Sinh viên |

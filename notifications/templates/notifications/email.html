@@ -1,25 +1,6 @@
-<!doctype html>
-<html lang="vi">
-<head><meta charset="utf-8"><title>{{ notification.title }}</title></head>
-<body style="margin:0;padding:24px;background:#F5F7FB;font-family:Arial,Helvetica,sans-serif;color:#14213D">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #DCE3EE;border-radius:12px">
-        <tr>
-            <td style="padding:20px 28px;border-bottom:1px solid #DCE3EE;font-weight:bold;font-size:18px;color:#1D4ED8">Internship Portal</td>
-        </tr>
-        <tr>
-            <td style="padding:28px">
-                <p style="margin:0 0 12px">Xin chào {{ recipient.username }},</p>
-                <h1 style="margin:0 0 12px;font-size:20px;line-height:1.35">{{ notification.title }}</h1>
-                <p style="margin:0 0 24px;line-height:1.6;color:#4A5568">{{ notification.message }}</p>
-                <a href="{{ action_url }}" style="display:inline-block;padding:12px 20px;background:#1D4ED8;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:bold">Xem chi tiết</a>
-            </td>
-        </tr>
-        <tr>
-            <td style="padding:16px 28px;border-top:1px solid #DCE3EE;font-size:12px;color:#6B7280">
-                Bạn nhận email này vì đã bật thông báo qua email.
-                <a href="{{ settings_url }}" style="color:#6B7280">Tắt email thông báo</a>
-            </td>
-        </tr>
-    </table>
-</body>
-</html>
+{% extends "emails/base.html" %}
+{% block title %}{{ notification.title }}{% endblock %}
+{% block heading %}{{ notification.title }}{% endblock %}
+{% block message %}{{ notification.message }}{% endblock %}
+{% block action_url %}{{ action_url }}{% endblock %}
+{% block footer %}Bạn nhận email này vì đã bật thông báo qua email. <a href="{{ settings_url }}" style="color:#6B7280">Tắt email thông báo</a>{% endblock %}

@@ -1,0 +1,11 @@
+{% autoescape off %}Xin chào {{ user.username }},
+
+Cảm ơn bạn đã đăng ký Internship Portal. Mở link sau để xác nhận email và kích hoạt tài khoản (hiệu lực {{ valid_hours }} giờ):
+
+{{ verify_url }}
+
+Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email.
+
+--
+Internship Portal
+{% endautoescape %}

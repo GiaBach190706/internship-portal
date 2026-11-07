@@ -2,7 +2,11 @@ import re
 import zipfile
 
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.core.exceptions import ValidationError
 from django.templatetags.static import static
 from django.utils import timezone
@@ -64,6 +68,20 @@ class RegistrationForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         add_school_suggestions(self.fields)
 
+    def clean_email(self):
+        from .verification import stale_unverified
+
+        email = self.cleaned_data['email'].strip()
+        taken = User.objects.filter(email__iexact=email).exclude(
+            pk__in=stale_unverified(email).values('pk'),
+        )
+        if taken.exists():
+            raise ValidationError(
+                'Email này đã được dùng cho một tài khoản khác. '
+                'Nếu đó là bạn, hãy đăng nhập hoặc dùng "Quên mật khẩu".',
+            )
+        return email
+
     def clean_interested_categories(self):
         return validate_category_count(self.cleaned_data['interested_categories'])
 
@@ -104,8 +122,13 @@ class RegistrationForm(UserCreationForm):
         user = super().save(commit=False)
         user.email = self.cleaned_data['email']
         user.role = self.cleaned_data['role']
+        # Phải bấm link trong email mới đăng nhập được.
+        user.email_verified = False
 
         if commit:
+            from .verification import stale_unverified
+
+            stale_unverified(user.email).delete()
             user.save()
             if user.role == User.Role.STUDENT:
                 profile = StudentProfile.objects.create(
@@ -398,3 +421,24 @@ class CVReviewForm(forms.Form):
             self.profile.skills.add(*skills)
         return len(updated) + (1 if skills else 0)
 
+
+
+class LoginForm(AuthenticationForm):
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        'email_unverified': (
+            'Tài khoản chưa được kích hoạt. Hãy bấm link xác nhận trong email đăng ký.'
+        ),
+    }
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.email_verified:
+            raise ValidationError(self.error_messages['email_unverified'], code='email_unverified')
+
+
+class PortalSetPasswordForm(SetPasswordForm):
+    def save(self, commit=True):
+        # Đặt lại mật khẩu qua link trong email cũng chứng minh email là của người dùng.
+        self.user.email_verified = True
+        return super().save(commit=commit)

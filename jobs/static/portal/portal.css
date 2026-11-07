@@ -2271,3 +2271,28 @@ select.portal-input {
 .portal-notification.is-unread .portal-notification-icon.is-info {
     background: #fff;
 }
+
+
+/* ---------- Xác nhận email / mật khẩu ---------- */
+.portal-auth-icon {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    margin-bottom: 1.25rem;
+    border-radius: 16px;
+    background: var(--portal-primary-soft);
+    color: var(--portal-primary);
+    font-size: 1.6rem;
+}
+
+.portal-auth-icon.is-danger {
+    background: #fef2f2;
+    color: var(--portal-danger);
+}
+
+.portal-form-alert.is-info {
+    background: var(--portal-primary-soft);
+    border-color: #bfdbfe;
+    color: var(--portal-primary-deep);
+}

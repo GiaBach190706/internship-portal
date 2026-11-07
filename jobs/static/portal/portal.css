@@ -2177,3 +2177,97 @@ select.portal-input {
     border-bottom: 1px solid var(--portal-border);
 }
 
+
+
+/* ---------- Thông báo ---------- */
+.portal-bell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    height: 42px;
+    padding: 0 .7rem;
+    border: 1px solid var(--portal-border);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--portal-ink);
+    font-size: 1.1rem;
+    text-decoration: none;
+}
+
+.portal-bell:hover,
+.portal-bell.active {
+    border-color: var(--portal-primary);
+    color: var(--portal-primary);
+}
+
+.portal-bell span.d-lg-none {
+    font-size: .95rem;
+}
+
+.portal-bell-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    background: var(--portal-danger);
+    color: #fff;
+    font-size: .68rem;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+}
+
+.portal-notification + .portal-notification {
+    border-top: 1px solid var(--portal-border);
+}
+
+.portal-notification a {
+    display: flex;
+    align-items: flex-start;
+    gap: .9rem;
+    padding: 1rem 1.25rem;
+    text-decoration: none;
+}
+
+.portal-notification a:hover {
+    background: var(--portal-bg);
+}
+
+.portal-notification.is-unread {
+    background: var(--portal-primary-soft);
+}
+
+.portal-notification-icon {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--portal-primary-soft);
+    color: var(--portal-primary);
+    font-size: 1.1rem;
+}
+
+.portal-notification-icon.is-success { background: #ecfdf5; color: #047857; }
+.portal-notification-icon.is-warning { background: #fffbeb; color: #b45309; }
+.portal-notification-icon.is-danger { background: #fef2f2; color: var(--portal-danger); }
+
+.portal-notification-dot {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    margin-top: .4rem;
+    border-radius: 50%;
+    background: var(--portal-primary);
+}
+
+.portal-notification.is-unread .portal-notification-icon.is-info {
+    background: #fff;
+}

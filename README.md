@@ -27,7 +27,7 @@ Mở trang web tại `http://127.0.0.1:8000/`. Trang quản trị nằm ở `htt
 
 ### Cấu hình môi trường
 
-Project đọc `SECRET_KEY`, `DEBUG` và `ALLOWED_HOSTS` từ file `.env`. Nếu chưa cấu hình, project mặc định dùng `DEBUG=True` và host local. Trước khi triển khai, cần đặt secret ngẫu nhiên riêng, `DEBUG=False` và danh sách host thực tế. Không commit file `.env`.
+Project đọc `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `SITE_URL` và cấu hình email (xem mục Thông báo và email) từ file `.env`. Nếu chưa cấu hình, project mặc định dùng `DEBUG=True` và host local. Trước khi triển khai, cần đặt secret ngẫu nhiên riêng, `DEBUG=False` và danh sách host thực tế. Không commit file `.env`.
 
 ## Dữ liệu việc làm (VietJobs)
 
@@ -198,6 +198,32 @@ File `accounts/cv_parser.py`, dùng thư viện `pypdf` và `python-docx` (có t
 
 Hệ thống chỉ lưu kết quả trích ra (model `CVAnalysis`), không lưu toàn văn CV. Để dùng AI đọc CV (đọc được cả CV dạng ảnh), viết một lớp có phương thức `parse(text) -> CVData` rồi đặt `CV_PARSER = 'duong.dan.LopCuaBan'` trong settings. Khi đó cần thêm bước xin sinh viên đồng ý gửi CV cho dịch vụ AI.
 
+## Thông báo và email
+
+Hệ thống tạo thông báo trong web (chuông 🔔 trên thanh menu, trang `/notifications/`) và gửi email kèm theo:
+
+| Người nhận | Khi nào |
+|---|---|
+| Sinh viên | Nhà tuyển dụng chuyển đơn sang Đang xét, Chấp nhận hoặc Từ chối |
+| Nhà tuyển dụng | Có đơn ứng tuyển mới; sinh viên rút đơn |
+
+- Ghi chú nội bộ của nhà tuyển dụng không bao giờ xuất hiện trong thông báo gửi sinh viên. Chỉ sửa ghi chú mà không đổi trạng thái thì không tạo thông báo.
+- Bấm vào thông báo để mở đơn liên quan; thông báo được đánh dấu đã đọc. Mở chi tiết đơn (nhà tuyển dụng) hoặc trang "Đơn ứng tuyển" (sinh viên) cũng đánh dấu đã đọc.
+- Người dùng tắt/bật email ở trang Thông báo; tắt email vẫn nhận thông báo trong web. Công ty mô phỏng từ VietJobs (không đăng nhập được) không được gửi email.
+- Email gửi sau khi lưu xong dữ liệu. Lỗi gửi email chỉ được ghi log, không làm hỏng thao tác ứng tuyển hay đổi trạng thái.
+
+**Cách gửi email**
+
+- Mặc định (không cấu hình gì): email được lưu thành file trong thư mục `sent_emails/` ở thư mục project. Mở file bằng Notepad để xem nội dung khi demo.
+- Gửi email thật qua Gmail: bật xác minh 2 bước cho tài khoản Gmail, tạo "Mật khẩu ứng dụng" tại https://myaccount.google.com/apppasswords rồi thêm vào `.env`:
+
+  ```text
+  EMAIL_HOST_USER=ten.ban@gmail.com
+  EMAIL_HOST_PASSWORD=mat-khau-ung-dung-16-ky-tu
+  ```
+
+  Khởi động lại server là email được gửi qua `smtp.gmail.com`. `SITE_URL` (mặc định `http://127.0.0.1:8000`) là địa chỉ dùng cho link trong email.
+
 ## Quyền truy cập các trang
 
 | Trang | Quyền truy cập |
@@ -209,6 +235,7 @@ Hệ thống chỉ lưu kết quả trích ra (model `CVAnalysis`), không lưu 
 | `/profile/`, `/profile/cv/`, `/jobs/saved/`, `/jobs/<id>/save/`, `/jobs/<id>/apply/`, `/applications/`, `/applications/<id>/withdraw/` | Sinh viên |
 | `/jobs/manage/` (thêm/sửa/xóa/ẩn tin), `/company/edit/` | Nhà tuyển dụng, chỉ với dữ liệu của công ty mình |
 | `/jobs/manage/<job_id>/applications/`, `/jobs/manage/applications/<id>/` và tải CV | Nhà tuyển dụng sở hữu tin hoặc admin |
+| `/notifications/` | Người đã đăng nhập, chỉ thấy thông báo của mình |
 | `/admin/` | Tài khoản staff/superuser |
 
 Trang không đúng vai trò trả về lỗi 403. File CV không được phục vụ trực tiếp từ `media/`; chỉ logo công ty là công khai.
@@ -218,6 +245,7 @@ Trang không đúng vai trò trả về lỗi 403. File CV không được phụ
 - `accounts`: tài khoản với vai trò sinh viên, nhà tuyển dụng hoặc quản trị viên; hồ sơ sinh viên; onboarding.
 - `jobs`: lĩnh vực, nhóm công việc, kỹ năng, công ty, tin tuyển dụng, tin đã lưu, % phù hợp, nhập và phân loại dữ liệu.
 - `applications`: đơn ứng tuyển và luồng trạng thái.
+- `notifications`: thông báo trong web và email.
 
 ```text
 User (sinh viên)       1 ── 1 StudentProfile 1 ── 0..1 CVAnalysis (kết quả đọc CV gần nhất)
@@ -231,6 +259,7 @@ Category               1 ── * Job (tin có thể chưa phân loại)
 Category               1 ── * JobGroup 1 ── * Job (nhóm công việc, có thể trống)
 Job                    * ── * Skill
 Job                    1 ── * Application * ── 1 User (sinh viên)
+User                   1 ── * Notification * ── 0..1 Application
 ```
 
 ## Lệnh định kỳ

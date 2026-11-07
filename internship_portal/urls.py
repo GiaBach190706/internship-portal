@@ -28,6 +28,7 @@ urlpatterns = [
     path('', include('accounts.urls')),
     path('jobs/', include('jobs.urls')),
     path('applications/', include('applications.urls')),
+    path('notifications/', include('notifications.urls')),
 ]
 
 # Chỉ logo công ty là công khai; CV trong media/resumes/ luôn đi qua view có kiểm tra quyền.

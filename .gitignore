@@ -3,4 +3,5 @@ __pycache__/
 *.py[cod]
 db.sqlite3
 media/
+sent_emails/
 .env

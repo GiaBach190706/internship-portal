@@ -1,0 +1,10 @@
+{% autoescape off %}Xin chào {{ recipient.username }},
+
+{{ notification.message }}
+
+Xem chi tiết: {{ action_url }}
+
+--
+Internship Portal
+Bạn nhận email này vì đã bật thông báo qua email. Tắt tại: {{ settings_url }}
+{% endautoescape %}

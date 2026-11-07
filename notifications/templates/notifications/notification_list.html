@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Thông báo{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Thông báo</h1>
+            <p class="portal-muted mb-0">
+                {% if unread_count %}Bạn có <strong class="text-primary">{{ unread_count }}</strong> thông báo chưa đọc.{% else %}Bạn đã đọc hết thông báo.{% endif %}
+            </p>
+        </div>
+        {% if unread_count %}
+            <form method="post" action="{% url 'notifications:mark_all_read' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-soft"><i class="bi bi-check2-all me-1"></i>Đánh dấu tất cả đã đọc</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            {% if notifications %}
+                <ul class="portal-card list-unstyled mb-0 overflow-hidden portal-notifications">
+                    {% for notification in notifications %}
+                        <li class="portal-notification{% if not notification.is_read %} is-unread{% endif %}">
+                            <a href="{% url 'notifications:open' notification.pk %}">
+                                <span class="portal-notification-icon is-{{ notification.tone }}"><i class="bi {{ notification.icon }}"></i></span>
+                                <span class="flex-grow-1" style="min-width:0">
+                                    <span class="d-block fw-semibold text-body">{{ notification.title }}</span>
+                                    <span class="d-block small portal-muted">{{ notification.message }}</span>
+                                    <span class="d-block small portal-muted mt-1"><i class="bi bi-clock me-1"></i>{{ notification.created_at|date:"d/m/Y H:i" }}</span>
+                                </span>
+                                {% if not notification.is_read %}<span class="portal-notification-dot" title="Chưa đọc"><span class="visually-hidden">Chưa đọc</span></span>{% endif %}
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+
+                {% if page_obj.paginator.num_pages > 1 %}
+                    <nav class="portal-pagination mt-4" aria-label="Phân trang thông báo">
+                        {% if page_obj.has_previous %}
+                            <a class="page-link-btn" href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i>Trang trước</a>
+                        {% endif %}
+                        <span class="page-current">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                        {% if page_obj.has_next %}
+                            <a class="page-link-btn" href="?page={{ page_obj.next_page_number }}">Trang sau<i class="bi bi-chevron-right"></i></a>
+                        {% endif %}
+                    </nav>
+                {% endif %}
+            {% else %}
+                <div class="portal-card portal-empty">
+                    <div class="portal-empty-icon"><i class="bi bi-bell"></i></div>
+                    <h2 class="h5">Chưa có thông báo nào.</h2>
+                    <p class="portal-muted mb-0">
+                        {% if user.role == "employer" %}Bạn sẽ được báo khi có đơn ứng tuyển mới hoặc ứng viên rút đơn.{% else %}Bạn sẽ được báo khi nhà tuyển dụng xem xét, chấp nhận hoặc từ chối đơn của bạn.{% endif %}
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-4">
+            <section class="portal-card p-4">
+                <h2 class="h6 mb-2"><i class="bi bi-envelope me-1"></i>Thông báo qua email</h2>
+                <p class="small portal-muted mb-3">
+                    Gửi tới <strong>{{ user.email|default:"(chưa có email)" }}</strong>. Tắt email thì bạn vẫn nhận thông báo trong web.
+                </p>
+                <form method="post" action="{% url 'notifications:email_preference' %}">
+                    {% csrf_token %}
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="email_notifications" name="email_notifications"{% if user.email_notifications %} checked{% endif %}>
+                        <label class="form-check-label" for="email_notifications">Nhận thông báo qua email</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Lưu cài đặt</button>
+                </form>
+            </section>
+        </div>
+    </div>
+{% endblock %}

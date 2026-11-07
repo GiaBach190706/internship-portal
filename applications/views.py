@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import role_required, roles_required
 from accounts.models import User
 from jobs.models import Job
+from notifications import services as notify
 
 from .forms import ApplicationReviewForm
 from .models import Application
@@ -37,13 +38,15 @@ def apply_to_job(request, pk):
 
     try:
         with transaction.atomic():
-            _, created = Application.objects.get_or_create(
+            application, created = Application.objects.get_or_create(
                 student=request.user,
                 job=job,
                 defaults={
                     'cover_letter': request.POST.get('cover_letter', '').strip(),
                 },
             )
+            if created:
+                notify.application_submitted(application)
     except IntegrityError:
         created = False
 
@@ -60,6 +63,8 @@ def my_applications(request):
         Application.objects.filter(student=request.user)
         .select_related('job', 'job__company')
     )
+    # Trang này đã hiện trạng thái mới nhất của mọi đơn.
+    notify.mark_read(request.user, kind=notify.Notification.Kind.STATUS_CHANGED)
     return render(
         request,
         'applications/my_applications.html',
@@ -71,7 +76,7 @@ def my_applications(request):
 @require_POST
 def withdraw_application(request, pk):
     application = get_object_or_404(
-        Application,
+        Application.objects.select_related('job', 'job__company__employer'),
         pk=pk,
         student=request.user,
     )
@@ -80,7 +85,9 @@ def withdraw_application(request, pk):
     else:
         application.status = Application.Status.WITHDRAWN
         application.status_updated_at = timezone.now()
-        application.save(update_fields=['status', 'status_updated_at'])
+        with transaction.atomic():
+            application.save(update_fields=['status', 'status_updated_at'])
+            notify.application_withdrawn(application)
         messages.success(request, 'Đã rút đơn ứng tuyển.')
     return redirect('applications:my_applications')
 
@@ -158,6 +165,8 @@ def employer_job_applications(request, job_id):
 @roles_required(User.Role.EMPLOYER, User.Role.ADMIN, allow_superuser=True)
 def employer_application_detail(request, pk):
     application = _application_for_reviewer(request, pk)
+    if request.method == 'GET':
+        notify.mark_read(request.user, application=application)
     profile = getattr(application.student, 'student_profile', None)
     allowed_statuses = {
         Application.Status.SUBMITTED: (
@@ -179,12 +188,16 @@ def employer_application_detail(request, pk):
         },
     )
     if request.method == 'POST' and allowed_statuses and form.is_valid():
+        status_changed = application.status != form.cleaned_data['status']
         application.status = form.cleaned_data['status']
         application.internal_note = form.cleaned_data['internal_note']
         application.status_updated_at = timezone.now()
-        application.save(
-            update_fields=['status', 'internal_note', 'status_updated_at'],
-        )
+        with transaction.atomic():
+            application.save(
+                update_fields=['status', 'internal_note', 'status_updated_at'],
+            )
+            if status_changed:
+                notify.application_status_changed(application)
         messages.success(request, 'Đã cập nhật trạng thái đơn ứng tuyển.')
         return redirect('jobs:employer_application_detail', pk=application.pk)
 

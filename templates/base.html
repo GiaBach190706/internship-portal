@@ -101,6 +101,7 @@
                                 {% if user.is_staff %}
                                     <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2"></i>Trang quản trị</a></li>
                                 {% endif %}
+                                <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key"></i>Đổi mật khẩu</a></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <form method="post" action="{% url 'accounts:logout' %}">

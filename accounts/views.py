@@ -2,14 +2,20 @@ import mimetypes
 import os
 
 from django.contrib import messages
+from django.conf import settings
 from django.contrib.auth import login, logout
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import (
+    LoginView,
+    PasswordChangeView,
+    PasswordResetConfirmView,
+    PasswordResetView,
+)
 from django.db import transaction
 from urllib.parse import urlencode, urlsplit
 
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import Resolver404, resolve, reverse
+from django.urls import Resolver404, resolve, reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -19,9 +25,12 @@ from jobs.models import Company, Skill
 from jobs.views import home_page
 
 from .decorators import role_required, roles_required
+from . import verification
 from .cv_parser import analyze_profile_resume
 from .forms import (
     CVReviewForm,
+    LoginForm,
+    PortalSetPasswordForm,
     RegistrationForm,
     StudentPreferencesForm,
     StudentProfileForm,
@@ -96,7 +105,6 @@ def home(request):
     return home_page(request)
 
 
-@transaction.atomic
 def register(request):
     if request.user.is_authenticated:
         return redirect(role_home_url(request.user))
@@ -105,17 +113,91 @@ def register(request):
         request.POST if request.method == 'POST' else None,
     )
     if request.method == 'POST' and form.is_valid():
-        user = form.save()
-        login(request, user)
-        messages.success(request, 'Đăng ký thành công! Hãy hoàn thiện hồ sơ trong vài bước ngắn.')
-        return redirect('accounts:onboarding')
+        with transaction.atomic():
+            user = form.save()
+        request.session[verification.SESSION_KEY] = user.pk
+        if verification.send_verification_email(request, user):
+            messages.success(request, 'Đăng ký thành công! Hãy mở email để kích hoạt tài khoản.')
+        else:
+            messages.error(
+                request,
+                'Đã tạo tài khoản nhưng chưa gửi được email xác nhận. Bấm “Gửi lại email” để thử lại.',
+            )
+        return redirect('accounts:verification_sent')
 
     return render(request, 'accounts/register.html', {'form': form})
+
+
+def pending_verification_user(request):
+    user_id = request.session.get(verification.SESSION_KEY)
+    if not user_id:
+        return None
+    return User.objects.filter(pk=user_id, email_verified=False).first()
+
+
+def verification_sent(request):
+    user = pending_verification_user(request)
+    if user is None:
+        return redirect('accounts:login')
+    return render(request, 'accounts/verification_sent.html', {
+        'pending_user': user,
+        'valid_hours': verification.timeout() // 3600,
+        'resend_wait': verification.seconds_until_resend(request),
+        'saves_to_file': settings.EMAIL_BACKEND.endswith('filebased.EmailBackend'),
+    })
+
+
+@require_POST
+def resend_verification(request):
+    user = pending_verification_user(request)
+    if user is None:
+        return redirect('accounts:login')
+    wait = verification.seconds_until_resend(request)
+    if wait:
+        messages.info(request, f'Vui lòng đợi {wait} giây rồi gửi lại.')
+    elif verification.send_verification_email(request, user):
+        messages.success(request, f'Đã gửi lại email xác nhận tới {user.email}.')
+    else:
+        messages.error(request, 'Chưa gửi được email. Vui lòng thử lại sau ít phút.')
+    return redirect('accounts:verification_sent')
+
+
+def verify_email(request, token):
+    try:
+        user = verification.user_from_token(token)
+    except verification.InvalidToken as error:
+        can_resend = error.user is not None and not error.user.email_verified
+        if can_resend:
+            request.session[verification.SESSION_KEY] = error.user.pk
+        return render(request, 'accounts/verify_email_failed.html', {
+            'expired': error.expired,
+            'can_resend': can_resend,
+        }, status=400)
+
+    if user.email_verified:
+        messages.info(request, 'Email đã được xác nhận trước đó. Mời bạn đăng nhập.')
+        return redirect('accounts:login')
+
+    user.email_verified = True
+    user.save(update_fields=['email_verified'])
+    request.session.pop(verification.SESSION_KEY, None)
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    messages.success(request, 'Xác nhận email thành công! Hãy hoàn thiện hồ sơ trong vài bước ngắn.')
+    return redirect('accounts:onboarding')
 
 
 class RoleLoginView(LoginView):
     template_name = 'accounts/login.html'
     redirect_authenticated_user = True
+    form_class = LoginForm
+
+    def form_invalid(self, form):
+        needs_verification = form.has_error('__all__', code='email_unverified')
+        if needs_verification:
+            self.request.session[verification.SESSION_KEY] = form.get_user().pk
+        return self.render_to_response(
+            self.get_context_data(form=form, needs_verification=needs_verification),
+        )
 
     def get_redirect_url(self):
         redirect_to = super().get_redirect_url()
@@ -133,6 +215,39 @@ class RoleLoginView(LoginView):
 
     def get_success_url(self):
         return self.get_redirect_url() or role_home_url(self.request.user)
+
+
+class PortalPasswordResetView(PasswordResetView):
+    template_name = 'accounts/password_reset.html'
+    subject_template_name = 'accounts/emails/password_reset_subject.txt'
+    email_template_name = 'accounts/emails/password_reset.txt'
+    html_email_template_name = 'accounts/emails/password_reset.html'
+    success_url = reverse_lazy('accounts:password_reset_done')
+
+    @property
+    def extra_email_context(self):
+        return {'valid_minutes': settings.PASSWORD_RESET_TIMEOUT // 60}
+
+
+class PortalPasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = 'accounts/password_reset_confirm.html'
+    form_class = PortalSetPasswordForm
+    success_url = reverse_lazy('accounts:login')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, 'Đã đặt mật khẩu mới. Mời bạn đăng nhập.')
+        return response
+
+
+class PortalPasswordChangeView(PasswordChangeView):
+    template_name = 'accounts/password_change.html'
+    success_url = reverse_lazy('accounts:password_change')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, 'Đã đổi mật khẩu.')
+        return response
 
 
 def csrf_failure(request, reason=''):

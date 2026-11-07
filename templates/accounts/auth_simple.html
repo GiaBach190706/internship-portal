@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block page %}
+<section class="portal-auth">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-9 col-lg-6">
+                <div class="portal-card portal-auth-card">
+                    <div class="portal-auth-form">
+                        <div class="portal-auth-icon{% block icon_tone %}{% endblock %}"><i class="bi {% block icon %}bi-shield-lock{% endblock %}"></i></div>
+                        {% block auth_body %}{% endblock %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -660,8 +660,31 @@
         });
     }
 
+    // Nút "Gửi lại email" bị khóa vài giây sau mỗi lần gửi: đếm ngược rồi mở lại.
+    function setupResendCountdown() {
+        document.querySelectorAll('[data-resend-wait]').forEach(function (button) {
+            var left = parseInt(button.getAttribute('data-resend-wait'), 10) || 0;
+            if (left <= 0) {
+                return;
+            }
+            var label = button.innerHTML.replace(/\s*\(\d+s\)\s*$/, '');
+            var timer = setInterval(function () {
+                left -= 1;
+                if (left <= 0) {
+                    clearInterval(timer);
+                    button.disabled = false;
+                    button.removeAttribute('title');
+                    button.innerHTML = label;
+                } else {
+                    button.innerHTML = label + ' (' + left + 's)';
+                }
+            }, 1000);
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         setupToasts();
+        setupResendCountdown();
         setupPasswordToggles();
         setupSkillPickers();
         setupSuggestInputs();

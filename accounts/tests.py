@@ -1,3 +1,4 @@
+import re
 import tempfile
 import zipfile
 from io import BytesIO
@@ -6,6 +7,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core import mail
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -39,7 +41,7 @@ class RegistrationTests(TestCase):
             student_registration_data(),
         )
 
-        self.assertRedirects(response, reverse('accounts:onboarding'))
+        self.assertRedirects(response, reverse('accounts:verification_sent'))
         user = User.objects.get(username='student1')
         self.assertEqual(user.role, User.Role.STUDENT)
         self.assertEqual(user.student_profile.full_name, 'Nguyen Van A')
@@ -84,7 +86,7 @@ class RegistrationTests(TestCase):
             reverse('accounts:register'),
             student_registration_data(school='Trường Cao đẳng ABC', field_of_study='Ngành tự nhập'),
         )
-        self.assertRedirects(response, reverse('accounts:onboarding'))
+        self.assertRedirects(response, reverse('accounts:verification_sent'))
         profile = User.objects.get(username='student1').student_profile
         self.assertEqual(profile.school, 'Trường Cao đẳng ABC')
 
@@ -119,7 +121,7 @@ class RegistrationTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse('accounts:onboarding'))
+        self.assertRedirects(response, reverse('accounts:verification_sent'))
         user = User.objects.get(username='employer1')
         self.assertEqual(user.role, User.Role.EMPLOYER)
         self.assertEqual(user.company.name, 'Cong ty A')
@@ -515,12 +517,14 @@ class OnboardingTests(TestCase):
         )
         self.company = Company.objects.create(employer=self.employer, name='Cong ty A')
 
-    def test_registration_logs_user_in_and_starts_onboarding(self):
-        response = self.client.post(
+    def test_confirming_email_logs_user_in_and_starts_onboarding(self):
+        self.client.post(
             reverse('accounts:register'),
             student_registration_data(username='new_student'),
-            follow=True,
         )
+        verify_url = re.search(r'http://testserver(/verify-email/\S+/)', mail.outbox[0].body).group(1)
+
+        response = self.client.get(verify_url, follow=True)
 
         self.assertEqual(response.wsgi_request.user.username, 'new_student')
         self.assertContains(response, 'Mong muốn công việc')

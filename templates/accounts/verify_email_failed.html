@@ -1,0 +1,22 @@
+{% extends "accounts/auth_simple.html" %}
+
+{% block title %}Link xác nhận không hợp lệ{% endblock %}
+{% block icon %}bi-envelope-x{% endblock %}
+{% block icon_tone %} is-danger{% endblock %}
+
+{% block auth_body %}
+    <h1 class="h3 mb-2">{% if expired %}Link xác nhận đã hết hạn{% else %}Link xác nhận không hợp lệ{% endif %}</h1>
+    <p class="portal-muted mb-4">
+        {% if expired %}Link chỉ dùng được trong thời gian giới hạn.{% else %}Link có thể bị copy thiếu hoặc đã được thay bằng link mới hơn.{% endif %}
+        {% if can_resend %}Bấm nút bên dưới để nhận link mới.{% else %}Hãy mở link trong email mới nhất, hoặc đăng nhập để được gửi lại email.{% endif %}
+    </p>
+    <div class="d-flex flex-column flex-sm-row gap-2">
+        {% if can_resend %}
+            <form method="post" action="{% url 'accounts:resend_verification' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-arrow-repeat me-1"></i>Gửi link mới</button>
+            </form>
+        {% endif %}
+        <a href="{% url 'accounts:login' %}" class="btn btn-soft">Về trang đăng nhập</a>
+    </div>
+{% endblock %}

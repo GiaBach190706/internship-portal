@@ -182,5 +182,9 @@ DEFAULT_FROM_EMAIL = os.environ.get(
     f'Internship Portal <{EMAIL_HOST_USER or "no-reply@internship-portal.local"}>',
 )
 
+# Link đặt lại mật khẩu hết hạn sau 1 giờ; link xác nhận email đăng ký sau 24 giờ.
+PASSWORD_RESET_TIMEOUT = 60 * 60
+EMAIL_VERIFICATION_TIMEOUT = 24 * 60 * 60
+
 # Địa chỉ gốc của website, dùng để tạo link tuyệt đối trong email.
 SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')

@@ -38,6 +38,7 @@ def link_in(message, pattern):
     return re.search(r'http://testserver(' + pattern + r')', message.body).group(1)
 
 
+@override_settings(REQUIRE_EMAIL_VERIFICATION=True)
 class EmailVerificationTests(TestCase):
     def register(self, **overrides):
         return self.client.post(reverse('accounts:register'), registration_data(**overrides))
@@ -202,6 +203,15 @@ class PasswordResetTests(TestCase):
         self.user.save()
         self.request_reset('student@example.com')
         self.assertEqual(mail.outbox, [])
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
+    def test_unverified_old_accounts_can_log_in_when_verification_is_off(self):
+        self.user.email_verified = False
+        self.user.save()
+        response = self.client.post(
+            reverse('accounts:login'), {'username': 'student', 'password': PASSWORD},
+        )
+        self.assertEqual(response.status_code, 302)
 
     def test_resetting_password_also_verifies_email(self):
         self.user.email_verified = False

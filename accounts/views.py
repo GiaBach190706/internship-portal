@@ -115,6 +115,10 @@ def register(request):
     if request.method == 'POST' and form.is_valid():
         with transaction.atomic():
             user = form.save()
+        if not settings.REQUIRE_EMAIL_VERIFICATION:
+            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+            messages.success(request, 'Đăng ký thành công! Hãy hoàn thiện hồ sơ trong vài bước ngắn.')
+            return redirect('accounts:onboarding')
         request.session[verification.SESSION_KEY] = user.pk
         if verification.send_verification_email(request, user):
             messages.success(request, 'Đăng ký thành công! Hãy mở email để kích hoạt tài khoản.')

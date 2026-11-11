@@ -184,6 +184,12 @@ DEFAULT_FROM_EMAIL = os.environ.get(
 
 # Link đặt lại mật khẩu hết hạn sau 1 giờ; link xác nhận email đăng ký sau 24 giờ.
 PASSWORD_RESET_TIMEOUT = 60 * 60
+
+# Bắt tài khoản mới bấm link xác nhận email trước khi đăng nhập. Đang tắt: đăng ký xong dùng được ngay.
+# Bật lại bằng REQUIRE_EMAIL_VERIFICATION=True trong .env.
+REQUIRE_EMAIL_VERIFICATION = os.environ.get(
+    'REQUIRE_EMAIL_VERIFICATION', 'False',
+).strip().lower() in {'1', 'true', 'yes', 'on'}
 EMAIL_VERIFICATION_TIMEOUT = 24 * 60 * 60
 
 # Địa chỉ gốc của website, dùng để tạo link tuyệt đối trong email.

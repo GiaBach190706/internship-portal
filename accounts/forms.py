@@ -2,6 +2,7 @@ import re
 import zipfile
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import (
     AuthenticationForm,
     SetPasswordForm,
@@ -122,8 +123,8 @@ class RegistrationForm(UserCreationForm):
         user = super().save(commit=False)
         user.email = self.cleaned_data['email']
         user.role = self.cleaned_data['role']
-        # Phải bấm link trong email mới đăng nhập được.
-        user.email_verified = False
+        # Bật xác thực email thì phải bấm link trong email mới đăng nhập được.
+        user.email_verified = not settings.REQUIRE_EMAIL_VERIFICATION
 
         if commit:
             from .verification import stale_unverified
@@ -433,7 +434,7 @@ class LoginForm(AuthenticationForm):
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
-        if not user.email_verified:
+        if settings.REQUIRE_EMAIL_VERIFICATION and not user.email_verified:
             raise ValidationError(self.error_messages['email_unverified'], code='email_unverified')
 
 

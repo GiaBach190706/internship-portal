@@ -1,3 +1,4 @@
+import os
 import uuid
 
 from django.contrib.auth.models import AbstractUser
@@ -134,6 +135,18 @@ class StudentProfile(models.Model):
 
     def __str__(self):
         return self.full_name
+
+    @property
+    def resume_is_pdf(self):
+        """CV dạng PDF thì trình duyệt mở xem được ngay; DOC/DOCX phải tải về."""
+        return bool(self.resume) and self.resume.name.lower().endswith('.pdf')
+
+    @property
+    def resume_display_name(self):
+        """Tên file gốc sinh viên tải lên (file trên đĩa mang tên ngẫu nhiên)."""
+        if not self.resume:
+            return ''
+        return self.resume_original_name or os.path.basename(self.resume.name)
 
     @property
     def summary_line(self):

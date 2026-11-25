@@ -220,16 +220,18 @@ def employer_application_detail(request, pk):
 
 @roles_required(User.Role.EMPLOYER, User.Role.ADMIN, allow_superuser=True)
 def download_application_resume(request, pk):
+    """CV của ứng viên: PDF mở xem ngay trên trình duyệt (?download=1 để tải về), DOC/DOCX luôn tải về."""
     application = _application_for_reviewer(request, pk)
     profile = getattr(application.student, 'student_profile', None)
     if profile is None or not profile.resume:
         raise Http404('CV không tồn tại.')
 
-    filename = os.path.basename(profile.resume.name)
-    content_type = mimetypes.guess_type(filename)[0] or 'application/octet-stream'
+    stored_name = os.path.basename(profile.resume.name)
+    content_type = mimetypes.guess_type(stored_name)[0] or 'application/octet-stream'
+    view_inline = profile.resume_is_pdf and request.GET.get('download') != '1'
     return FileResponse(
         profile.resume.open('rb'),
-        as_attachment=True,
-        filename=filename,
+        as_attachment=not view_inline,
+        filename=profile.resume_display_name,
         content_type=content_type,
     )

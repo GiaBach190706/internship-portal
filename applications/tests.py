@@ -280,6 +280,41 @@ class EmployerApplicationReviewTests(TestCase):
         if self.profile.resume:
             self.profile.resume.delete(save=False)
 
+    def test_pdf_resume_opens_inline_with_original_name_or_downloads(self):
+        self.profile.resume_original_name = 'CV Nguyen Van A.pdf'
+        self.profile.save(update_fields=['resume_original_name'])
+        url = reverse('jobs:application_resume', args=[self.application.pk])
+
+        response = self.client.get(url)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response['Content-Disposition'].startswith('inline'))
+        self.assertIn('CV Nguyen Van A.pdf', response['Content-Disposition'])
+        response.close()
+
+        response = self.client.get(url + '?download=1')
+        self.assertTrue(response['Content-Disposition'].startswith('attachment'))
+        response.close()
+
+    def test_docx_resume_is_always_downloaded(self):
+        self.profile.resume.delete(save=False)
+        self.profile.resume.save('cv.docx', ContentFile(b'PK\x03\x04 word'))
+        response = self.client.get(reverse('jobs:application_resume', args=[self.application.pk]))
+        self.assertTrue(response['Content-Disposition'].startswith('attachment'))
+        response.close()
+
+        detail = self.client.get(reverse('jobs:employer_application_detail', args=[self.application.pk]))
+        self.assertContains(detail, 'Tải CV')
+        self.assertNotContains(detail, 'Xem CV')
+
+    def test_detail_and_list_offer_view_cv_in_new_tab(self):
+        resume_url = reverse('jobs:application_resume', args=[self.application.pk])
+        detail = self.client.get(reverse('jobs:employer_application_detail', args=[self.application.pk]))
+        self.assertContains(detail, f'href="{resume_url}" target="_blank"')
+        self.assertContains(detail, f'{resume_url}?download=1')
+
+        listing = self.client.get(reverse('jobs:employer_job_applications', args=[self.job_a.pk]))
+        self.assertContains(listing, f'href="{resume_url}" target="_blank"')
+
     def test_employer_dashboard_links_to_job_applications(self):
         response = self.client.get(reverse('jobs:employer_dashboard'))
 
@@ -495,10 +530,7 @@ class EmployerApplicationReviewTests(TestCase):
         self.client.force_login(self.employer_a)
         response = self.client.get(resume_url)
         self.assertEqual(response.status_code, 200)
-        self.assertRegex(
-            response['Content-Disposition'],
-            r'attachment; filename="[0-9a-f]{32}\.pdf"',
-        )
+        self.assertTrue(response['Content-Disposition'].startswith('inline'))
         response.close()
 
         admin_role_user = User.objects.create_user(

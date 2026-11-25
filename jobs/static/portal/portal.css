@@ -1518,6 +1518,10 @@ select.portal-input {
     color: var(--portal-danger);
 }
 
+.portal-file > i.is-word {
+    color: var(--portal-primary);
+}
+
 /* ---------- Trạng thái ---------- */
 .portal-status {
     display: inline-flex;

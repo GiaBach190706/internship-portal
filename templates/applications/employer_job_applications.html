@@ -77,7 +77,12 @@
                                 <td>{{ application.student.student_profile.field_of_study|default:"—" }}</td>
                                 <td class="text-nowrap">{{ application.applied_at|date:"d/m/Y H:i" }}</td>
                                 <td>{% include "applications/status_badge.html" %}</td>
-                                <td class="text-end">
+                                <td class="text-end text-nowrap">
+                                    {% with profile=application.student.student_profile %}
+                                        {% if profile.resume_is_pdf %}
+                                            <a href="{% url 'jobs:application_resume' application.pk %}" target="_blank" rel="noopener" class="portal-icon-btn" title="Mở CV trong tab mới"><i class="bi bi-file-earmark-pdf"></i>Xem CV</a>
+                                        {% endif %}
+                                    {% endwith %}
                                     <a href="{% url 'jobs:employer_application_detail' application.pk %}" class="portal-icon-btn is-primary">Xem đơn<i class="bi bi-arrow-right"></i></a>
                                 </td>
                             </tr>

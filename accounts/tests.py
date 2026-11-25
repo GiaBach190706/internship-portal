@@ -34,6 +34,7 @@ def student_registration_data(**overrides):
     return data
 
 
+@override_settings(REQUIRE_EMAIL_VERIFICATION=False)
 class RegistrationTests(TestCase):
     def test_student_registration_creates_profile(self):
         response = self.client.post(
@@ -517,6 +518,7 @@ class OnboardingTests(TestCase):
         )
         self.company = Company.objects.create(employer=self.employer, name='Cong ty A')
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
     def test_registration_logs_user_in_when_verification_is_off(self):
         response = self.client.post(
             reverse('accounts:register'),

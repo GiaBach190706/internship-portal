@@ -63,12 +63,19 @@
                     {% endwith %}
                     {% if profile.resume %}
                         <div class="portal-file">
-                            <i class="bi bi-file-earmark-pdf"></i>
+                            <i class="bi {% if profile.resume_is_pdf %}bi-file-earmark-pdf{% else %}bi-file-earmark-word is-word{% endif %}"></i>
                             <div class="flex-grow-1" style="min-width:0">
-                                <div class="fw-semibold">CV của ứng viên</div>
-                                <small class="portal-muted">File được tải qua liên kết bảo mật</small>
+                                <div class="fw-semibold text-truncate" title="{{ profile.resume_display_name }}">{{ profile.resume_display_name }}</div>
+                                <small class="portal-muted">{% if profile.resume_is_pdf %}Xem ngay trên trình duyệt qua liên kết bảo mật{% else %}File Word: tải về để mở bằng Word{% endif %}</small>
                             </div>
-                            <a href="{% url 'jobs:application_resume' application.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-download me-1"></i>Tải CV</a>
+                            <div class="d-flex flex-wrap gap-2 justify-content-end">
+                                {% if profile.resume_is_pdf %}
+                                    <a href="{% url 'jobs:application_resume' application.pk %}" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><i class="bi bi-eye me-1"></i>Xem CV</a>
+                                    <a href="{% url 'jobs:application_resume' application.pk %}?download=1" class="btn btn-soft btn-sm" title="Tải CV về máy"><i class="bi bi-download me-1"></i>Tải về</a>
+                                {% else %}
+                                    <a href="{% url 'jobs:application_resume' application.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-download me-1"></i>Tải CV</a>
+                                {% endif %}
+                            </div>
                         </div>
                     {% else %}
                         <div class="portal-callout portal-callout-warning"><i class="bi bi-exclamation-triangle-fill"></i><div>Sinh viên chưa tải CV lên.</div></div>

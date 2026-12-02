@@ -254,6 +254,14 @@ class SampleCVTests(TestCase):
             self.assertEqual(stats.compute_applicant_gaps()['overall']['sample'], applications.count())
             stored = [profile.resume.path for profile in profiles]
 
+            export = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, export, ignore_errors=True)
+            call_command('export_sample_cvs', export, stdout=output)
+            with open(os.path.join(export, 'danh_sach_cv_mau.csv'), encoding='utf-8-sig') as file:
+                self.assertEqual(len(file.read().strip().splitlines()), 9)  # tiêu đề + 8 CV
+            exported = [name for _, _, files in os.walk(export) for name in files if name.startswith('00')]
+            self.assertEqual(len(exported), 8)
+
             call_command('seed_sample_cvs', delete=True, stdout=output)
             self.assertFalse(User.objects.filter(username__startswith=stats.SAMPLE_STUDENT_PREFIX).exists())
             self.assertFalse(Application.objects.filter(pk__in=applications.values('pk')).exists())

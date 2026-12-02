@@ -41,25 +41,32 @@ YEAR_TEXT = {
 }
 YEAR_START = {'year_2': 2024, 'year_3': 2023, 'year_4': 2022, 'graduated': 2021}
 
+# Trường -> nhóm ngành trường thực sự đào tạo, để CV không bị "học Kế toán ở ĐH Công nghệ Thông tin".
+B, I, E, D = 'business', 'it', 'engineering', 'design'
 SCHOOLS = {
     'Hà Nội': [
-        'Đại học Kinh tế Quốc dân', 'Trường Đại học Ngoại thương', 'Trường Đại học Thương mại',
-        'Học viện Tài chính', 'Học viện Ngân hàng', 'Trường Đại học Công nghiệp Hà Nội',
-        'Trường Đại học Mở Hà Nội', 'Đại học Bách khoa Hà Nội', 'Học viện Công nghệ Bưu chính Viễn thông',
-        'Trường Đại học Lao động - Xã hội', 'Trường Đại học Kinh tế - Kỹ thuật Công nghiệp',
+        ('Đại học Kinh tế Quốc dân', {B}), ('Trường Đại học Ngoại thương', {B}),
+        ('Trường Đại học Thương mại', {B}), ('Học viện Tài chính', {B}), ('Học viện Ngân hàng', {B}),
+        ('Trường Đại học Công nghiệp Hà Nội', {B, I, E}), ('Trường Đại học Mở Hà Nội', {B, I, D}),
+        ('Đại học Bách khoa Hà Nội', {I, E}), ('Học viện Công nghệ Bưu chính Viễn thông', {I}),
+        ('Trường Đại học Lao động - Xã hội', {B}), ('Trường Đại học Kinh tế - Kỹ thuật Công nghiệp', {B, E}),
+        ('Trường Đại học Kiến trúc Hà Nội', {D}), ('Trường Đại học Mỹ thuật Công nghiệp', {D}),
     ],
     'TP. Hồ Chí Minh': [
-        'Trường Đại học Tôn Đức Thắng', 'Trường Đại học Công nghiệp TP.HCM', 'Trường Đại học Văn Lang',
-        'Trường Đại học Hoa Sen', 'Trường Đại học Công nghệ TP.HCM', 'Trường Đại học Mở TP.HCM',
-        'Trường Đại học Ngân hàng TP.HCM', 'Trường Đại học Công nghệ Thông tin - ĐHQG TP.HCM',
+        ('Trường Đại học Tôn Đức Thắng', {B, I, E, D}), ('Trường Đại học Công nghiệp TP.HCM', {B, I, E}),
+        ('Trường Đại học Văn Lang', {B, I, D}), ('Trường Đại học Hoa Sen', {B, D}),
+        ('Trường Đại học Công nghệ TP.HCM', {B, I, E, D}), ('Trường Đại học Mở TP.HCM', {B, I}),
+        ('Trường Đại học Ngân hàng TP.HCM', {B}), ('Trường Đại học Công nghệ Thông tin - ĐHQG TP.HCM', {I}),
+        ('Trường Đại học Kiến trúc TP.HCM', {D}),
     ],
     'Đà Nẵng': [
-        'Trường Đại học Kinh tế - Đại học Đà Nẵng', 'Trường Đại học Bách khoa - Đại học Đà Nẵng',
-        'Trường Đại học Công nghệ Thông tin và Truyền thông Việt - Hàn',
+        ('Trường Đại học Kinh tế - Đại học Đà Nẵng', {B}), ('Trường Đại học Bách khoa - Đại học Đà Nẵng', {I, E}),
+        ('Trường Đại học Công nghệ Thông tin và Truyền thông Việt - Hàn', {I}),
+        ('Trường Đại học Kiến trúc Đà Nẵng', {D}),
     ],
 }
 CITY_WEIGHTS = (('Hà Nội', 0.5), ('TP. Hồ Chí Minh', 0.4), ('Đà Nẵng', 0.1))
-TECH_SCHOOL_HINTS = ('Bách khoa', 'Công nghiệp', 'Công nghệ', 'Bưu chính', 'Kỹ thuật')
+CATEGORY_SCHOOL_TYPE = {'cong-nghe-thong-tin': I, 'san-xuat-ky-thuat': E, 'thiet-ke': D}  # còn lại: B
 
 LAST_NAMES = ('Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Lý')
 MIDDLE_NAMES = {
@@ -99,7 +106,7 @@ SAMPLE_PROFILES = {
         ),
     },
     'marketing': {
-        'majors': ('Marketing', 'Quan hệ công chúng', 'Truyền thông đa phương tiện', 'Quản trị kinh doanh'),
+        'majors': ('Marketing', 'Marketing', 'Quản trị kinh doanh', 'Thương mại điện tử'),
         'position': 'Thực tập sinh Marketing',
         'skills': {
             'Content Marketing': 0.6, 'Copywriting': 0.35, 'Quản lý mạng xã hội': 0.55, 'Facebook Ads': 0.3,
@@ -134,7 +141,7 @@ SAMPLE_PROFILES = {
         ),
     },
     'nhan-su-hanh-chinh': {
-        'majors': ('Quản trị nhân lực', 'Quản trị văn phòng', 'Tâm lý học', 'Luật kinh tế'),
+        'majors': ('Quản trị nhân lực', 'Quản trị nhân lực', 'Quản trị văn phòng', 'Luật kinh tế'),
         'position': 'Thực tập sinh Nhân sự',
         'skills': {
             'Tuyển dụng': 0.45, 'Hành chính văn phòng': 0.5, 'Soạn thảo văn bản': 0.55, 'Đào tạo nội bộ': 0.15,
@@ -309,9 +316,8 @@ def build_samples(count=DEFAULT_COUNT, seed=SEED):
                 used_names.add(name)
                 break
         city = weighted_choice(rng, CITY_WEIGHTS)
-        schools = SCHOOLS[city]
-        if slug in ('cong-nghe-thong-tin', 'san-xuat-ky-thuat'):
-            schools = [school for school in schools if any(hint in school for hint in TECH_SCHOOL_HINTS)] or schools
+        school_type = CATEGORY_SCHOOL_TYPE.get(slug, B)
+        schools = [name for name, types in SCHOOLS[city] if school_type in types]
         academic_year = rng.choice(TIER_YEARS[tier])
 
         probabilities = {**COMMON_SKILLS, **profile['skills']}

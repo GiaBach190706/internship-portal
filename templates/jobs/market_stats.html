@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+{% load l10n static %}
+
+{% block title %}Thống kê thị trường{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Thống kê thị trường thực tập</h1>
+            <p class="portal-muted mb-0">
+                Số liệu từ <strong>{{ stats.overview.total }}</strong> tin tuyển dụng thật phù hợp sinh viên
+                {% if selected_category or selected_province %}
+                    thuộc <strong>{% if selected_category %}{{ selected_category.name }}{% else %}mọi lĩnh vực{% endif %}</strong>
+                    {% if selected_province %}tại <strong>{{ selected_province }}</strong>{% endif %}
+                {% endif %}
+                (nguồn VietJobs và tin nhà tuyển dụng đăng trên web).
+            </p>
+        </div>
+        <a href="{% url 'market_stats_csv' %}{% if query %}?{{ query }}{% endif %}" class="btn btn-soft text-nowrap"><i class="bi bi-filetype-csv me-1"></i>Tải số liệu (CSV)</a>
+    </div>
+
+    <form method="get" class="portal-card stats-filter p-3 mb-4" data-stats-filter>
+        <div class="row g-2 align-items-end">
+            <div class="col-sm-6 col-lg-5">
+                <label for="stats-category" class="form-label small fw-semibold mb-1">Lĩnh vực</label>
+                <select id="stats-category" name="category" class="form-select">
+                    <option value="">Mọi lĩnh vực</option>
+                    {% for category in categories %}
+                        <option value="{{ category.slug }}"{% if selected_category and category.pk == selected_category.pk %} selected{% endif %}>{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+                <label for="stats-location" class="form-label small fw-semibold mb-1">Tỉnh / thành phố</label>
+                <select id="stats-location" name="location" class="form-select">
+                    <option value="">Toàn quốc</option>
+                    {% for province in provinces %}
+                        <option value="{{ province }}"{% if province == selected_province %} selected{% endif %}>{{ province }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>Xem</button>
+                {% if selected_category or selected_province %}
+                    <a href="{% url 'market_stats' %}" class="btn btn-soft" title="Bỏ lọc"><i class="bi bi-x-lg"></i></a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
+
+    {% if personal %}
+        <section class="portal-card stats-personal p-4 mb-4" id="so-sanh">
+            <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-3">
+                <div>
+                    <h2 class="h5 mb-1"><i class="bi bi-person-check me-2 text-primary"></i>So sánh hồ sơ của bạn với ngành {{ personal.category.name }}</h2>
+                    <p class="portal-muted small mb-0">Dựa trên {{ personal.total_jobs }} tin của ngành và kỹ năng, chứng chỉ trong hồ sơ của bạn.</p>
+                </div>
+                <div class="stats-score text-md-end">
+                    <strong>{{ personal.have_count }}/{{ personal.skills|length }}</strong>
+                    <span>kỹ năng được yêu cầu nhiều nhất bạn đã có</span>
+                </div>
+            </div>
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="small fw-semibold mb-2">Kỹ năng ngành hay yêu cầu</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for skill in personal.skills %}
+                            <span class="stats-chip {% if skill.has %}is-have{% else %}is-missing{% endif %}" title="{{ skill.share }}% số tin của ngành yêu cầu">
+                                <i class="bi {% if skill.has %}bi-check-circle-fill{% else %}bi-plus-circle{% endif %}"></i>{{ skill.name }}<small>{{ skill.share }}%</small>
+                            </span>
+                        {% endfor %}
+                    </div>
+                    {% if personal.missing %}
+                        <p class="small mt-3 mb-0">
+                            <i class="bi bi-lightbulb text-warning me-1"></i>Nên bổ sung trước:
+                            <strong>{% for skill in personal.missing|slice:":3" %}{{ skill.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong>.
+                            Có rồi thì thêm vào <a href="{% url 'accounts:student_profile' %}">hồ sơ</a> để nhà tuyển dụng thấy.
+                        </p>
+                    {% endif %}
+                </div>
+                <div class="col-lg-5">
+                    <div class="small fw-semibold mb-2">Chứng chỉ ngành hay yêu cầu</div>
+                    {% if personal.certificates %}
+                        <ul class="list-unstyled mb-2">
+                            {% for cert in personal.certificates %}
+                                <li class="d-flex align-items-start gap-2 mb-2">
+                                    {% if cert.status == "ok" %}<i class="bi bi-check-circle-fill text-success"></i>
+                                    {% elif cert.status == "low" %}<i class="bi bi-exclamation-circle-fill text-warning"></i>
+                                    {% else %}<i class="bi bi-x-circle text-danger"></i>{% endif %}
+                                    <span class="small">
+                                        <strong>{{ cert.label }}</strong>: {{ cert.count }} tin ({{ cert.share }}%){% if cert.common_level %}, hay đòi {{ cert.required }}{% endif %}.
+                                        {% if cert.status == "ok" %}Bạn đã đạt.{% elif cert.status == "low" %}Bạn có nhưng chưa đủ mức.{% else %}Bạn chưa có.{% endif %}
+                                    </span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="small portal-muted">Rất ít tin của ngành này yêu cầu chứng chỉ.</p>
+                    {% endif %}
+                    <p class="small portal-muted mb-0">Chứng chỉ trong hồ sơ: {% if personal.held_certificates %}{{ personal.held_certificates|join:", " }}{% else %}chưa có{% endif %}.</p>
+                </div>
+            </div>
+        </section>
+    {% elif is_student %}
+        <div class="portal-form-alert is-info mb-4">
+            <i class="bi bi-info-circle"></i>
+            <div>Chọn một lĩnh vực ở ô lọc phía trên, hoặc thêm <a href="{% url 'accounts:student_profile' %}">lĩnh vực muốn làm việc</a> vào hồ sơ, để so sánh hồ sơ của bạn với ngành đó.</div>
+        </div>
+    {% elif not user.is_authenticated %}
+        <div class="portal-form-alert is-info mb-4">
+            <i class="bi bi-person-check"></i>
+            <div><a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Đăng nhập</a> bằng tài khoản sinh viên để xem hồ sơ của bạn còn thiếu kỹ năng, chứng chỉ gì so với ngành mình chọn.</div>
+        </div>
+    {% endif %}
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="portal-card portal-stat"><i class="bi bi-briefcase"></i><div><strong>{{ stats.overview.total }}</strong><span>tin tuyển dụng ({{ stats.overview.open }} còn hạn)</span></div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="portal-card portal-stat"><i class="bi bi-building"></i><div><strong>{{ stats.overview.companies }}</strong><span>công ty tuyển dụng</span></div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="portal-card portal-stat"><i class="bi bi-mortarboard"></i><div><strong>{{ stats.overview.internships }}</strong><span>tin thực tập</span></div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="portal-card portal-stat"><i class="bi bi-cash-coin"></i><div><strong>{% if stats.overview.median_salary %}{{ stats.overview.median_salary }} tr{% else %}–{% endif %}</strong><span>lương trung vị ({{ stats.overview.salary_share }}% tin ghi lương)</span></div></div>
+        </div>
+    </div>
+
+    {% if not stats.overview.total %}
+        <div class="portal-card p-5 text-center portal-muted mb-4">Chưa có tin nào khớp bộ lọc.</div>
+    {% else %}
+        <div class="row g-4 mb-4">
+            {% if not selected_category %}
+                <div class="col-lg-7">
+                    <section class="portal-card p-4 h-100">
+                        <h2 class="h6 portal-section-title mb-1">Ngành tuyển nhiều nhất</h2>
+                        <p class="small portal-muted">Bấm vào một cột để xem danh sách tin của ngành đó.</p>
+                        <div class="stats-chart" style="height:380px"><canvas data-chart="categories"></canvas></div>
+                    </section>
+                </div>
+            {% endif %}
+            <div class="{% if selected_category %}col-lg-6{% else %}col-lg-5{% endif %}">
+                <section class="portal-card p-4 h-100">
+                    <h2 class="h6 portal-section-title mb-1">Tuyển ở đâu</h2>
+                    <p class="small portal-muted">10 tỉnh/thành nhiều tin nhất. Tin tuyển ở nhiều nơi được đếm cho từng nơi.</p>
+                    <div class="stats-chart" style="height:320px"><canvas data-chart="locations"></canvas></div>
+                </section>
+            </div>
+            {% if selected_category %}
+                <div class="col-lg-6">
+                    <section class="portal-card p-4 h-100">
+                        <h2 class="h6 portal-section-title mb-1">Mức lương</h2>
+                        <p class="small portal-muted">Số tin theo khoảng lương (triệu đồng/tháng), tính trên {{ stats.overview.with_salary }} tin có ghi lương.</p>
+                        <div class="stats-chart" style="height:320px"><canvas data-chart="salaryBuckets"></canvas></div>
+                    </section>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if not selected_category %}
+            <div class="row g-4 mb-4">
+                <div class="col-lg-5">
+                    <section class="portal-card p-4 h-100">
+                        <h2 class="h6 portal-section-title mb-1">Phân bố mức lương</h2>
+                        <p class="small portal-muted">Số tin theo khoảng lương (triệu đồng/tháng), tính trên {{ stats.overview.with_salary }} tin có ghi lương.</p>
+                        <div class="stats-chart" style="height:300px"><canvas data-chart="salaryBuckets"></canvas></div>
+                    </section>
+                </div>
+                <div class="col-lg-7">
+                    <section class="portal-card p-4 h-100">
+                        <h2 class="h6 portal-section-title mb-1">Lương theo ngành</h2>
+                        <p class="small portal-muted">Vạch đậm là lương trung vị; thanh màu là khoảng chứa một nửa số tin ở giữa (bỏ 25% thấp nhất và 25% cao nhất).</p>
+                        <div class="stats-salary-table">
+                            {% for row in stats.salary_by_category %}
+                                <div class="stats-salary-row">
+                                    <span class="stats-salary-name" title="{{ row.count }} tin có ghi lương">{{ row.name }}</span>
+                                    <span class="stats-range" aria-hidden="true">
+                                        <span class="stats-range-band" style="left:{{ row.bar_left|unlocalize }}%;width:{{ row.bar_width|unlocalize }}%"></span>
+                                        <span class="stats-range-median" style="left:{{ row.bar_median|unlocalize }}%"></span>
+                                    </span>
+                                    <span class="stats-salary-value"><strong>{{ row.median }}</strong> tr <small class="portal-muted">({{ row.p25 }}–{{ row.p75 }})</small></span>
+                                </div>
+                            {% endfor %}
+                            <div class="stats-salary-row stats-salary-axis" aria-hidden="true">
+                                <span></span><span class="stats-axis"><span>0</span><span>10</span><span>20</span><span>30 tr</span></span><span></span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <section class="portal-card p-4 h-100">
+                    <h2 class="h6 portal-section-title mb-1">Kỹ năng được yêu cầu nhiều nhất</h2>
+                    <p class="small portal-muted">Tỉ lệ số tin có yêu cầu kỹ năng đó. Bấm tên kỹ năng để xem các tin.</p>
+                    {% for skill in stats.skills %}
+                        <div class="stats-bar-row">
+                            <a href="{% url 'jobs:job_list' %}?skill={{ skill.id }}{% if selected_category %}&amp;category={{ selected_category.slug }}{% endif %}" class="stats-bar-label">{{ skill.name }}{% if skill.soft %} <small class="portal-muted">(mềm)</small>{% endif %}</a>
+                            <span class="stats-bar"><span style="width:{{ skill.share }}%"></span></span>
+                            <span class="stats-bar-value">{{ skill.share }}%</span>
+                        </div>
+                    {% empty %}
+                        <p class="portal-muted small mb-0">Chưa có dữ liệu kỹ năng.</p>
+                    {% endfor %}
+                </section>
+            </div>
+            <div class="col-lg-5">
+                <section class="portal-card p-4 h-100">
+                    <h2 class="h6 portal-section-title mb-1">Chứng chỉ được yêu cầu</h2>
+                    <p class="small portal-muted">{{ stats.overview.with_certificate }} tin ghi rõ chứng chỉ trong phần yêu cầu.</p>
+                    {% if stats.certificates %}
+                        <table class="table table-sm align-middle mb-0 stats-table">
+                            <thead><tr><th>Chứng chỉ</th><th class="text-end">Số tin</th><th class="text-end">Hay đòi</th></tr></thead>
+                            <tbody>
+                                {% for cert in stats.certificates|slice:":10" %}
+                                    <tr>
+                                        <td>{{ cert.label }}</td>
+                                        <td class="text-end">{{ cert.count }}</td>
+                                        <td class="text-end">{% if cert.common_level %}<span class="portal-tag portal-tag-primary">{{ cert.common_level }}</span>{% else %}<span class="portal-muted">–</span>{% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <p class="portal-muted small mb-0">Không có tin nào ghi yêu cầu chứng chỉ.</p>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+
+        <section class="portal-card p-4 mb-4">
+            <h2 class="h6 portal-section-title mb-1">Yêu cầu đầu vào</h2>
+            <p class="small portal-muted">Phần lớn tin không yêu cầu kinh nghiệm: phù hợp sinh viên đi thực tập, làm thêm.</p>
+            <div class="row g-4">
+                <div class="col-md-4"><div class="small fw-semibold text-center mb-2">Kinh nghiệm</div><div class="stats-chart" style="height:240px"><canvas data-chart="experience" data-chart-type="doughnut"></canvas></div></div>
+                <div class="col-md-4"><div class="small fw-semibold text-center mb-2">Trình độ</div><div class="stats-chart" style="height:240px"><canvas data-chart="education" data-chart-type="doughnut"></canvas></div></div>
+                <div class="col-md-4"><div class="small fw-semibold text-center mb-2">Hình thức làm việc</div><div class="stats-chart" style="height:240px"><canvas data-chart="jobTypes" data-chart-type="doughnut"></canvas></div></div>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="portal-card p-4 mb-4 stats-gaps" id="ung-vien-thieu-gi">
+        <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-2">
+            <h2 class="h5 portal-section-title mb-0"><i class="bi bi-clipboard-data me-2"></i>Ứng viên thường thiếu gì?</h2>
+            {% if gaps.overall.sample %}
+                <span class="stats-sample-badge align-self-md-start"><i class="bi bi-flask"></i>Có dữ liệu mô phỏng: {{ gaps.overall.sample }}/{{ gaps.overall.applications }} đơn</span>
+            {% endif %}
+        </div>
+        <p class="small portal-muted">
+            Với mỗi đơn ứng tuyển, hệ thống so kỹ năng và chứng chỉ <strong>tin tuyển dụng (thật)</strong> yêu cầu
+            với hồ sơ người nộp, rồi gộp theo ngành.
+            {% if gaps.overall.sample %}
+                Phần lớn đơn hiện nay đến từ <strong>CV mẫu do hệ thống tạo</strong> theo chương trình học phổ biến
+                của từng ngành, dùng để minh họa cách phân tích; số liệu sẽ tự cập nhật khi sinh viên thật nộp đơn.
+            {% endif %}
+        </p>
+
+        {% if gaps.overall.applications %}
+            <div class="row g-3 mb-4">
+                <div class="col-4"><div class="stats-kpi"><strong>{{ gaps.overall.applications }}</strong><span>đơn được phân tích</span></div></div>
+                <div class="col-4"><div class="stats-kpi"><strong>{{ gaps.overall.students }}</strong><span>ứng viên</span></div></div>
+                <div class="col-4"><div class="stats-kpi"><strong>{{ gaps.overall.coverage }}%</strong><span>yêu cầu của tin được đáp ứng (trung bình)</span></div></div>
+            </div>
+
+            <div class="row g-4 mb-4">
+                <div class="col-lg-6">
+                    <div class="small fw-semibold mb-2">Kỹ năng chuyên môn hay thiếu</div>
+                    {% for row in gaps.overall.skills %}
+                        <div class="stats-bar-row">
+                            <span class="stats-bar-label">{{ row.name }}</span>
+                            <span class="stats-bar is-danger"><span style="width:{{ row.rate }}%"></span></span>
+                            <span class="stats-bar-value" title="Thiếu ở {{ row.missing }} trong {{ row.required }} đơn nộp vào tin yêu cầu kỹ năng này">{{ row.rate }}% <small class="portal-muted">({{ row.missing }}/{{ row.required }})</small></span>
+                        </div>
+                    {% empty %}
+                        <p class="portal-muted small">Chưa có.</p>
+                    {% endfor %}
+                    <div class="small fw-semibold mb-2 mt-3">Kỹ năng mềm hay thiếu</div>
+                    {% for row in gaps.overall.soft_skills %}
+                        <div class="stats-bar-row">
+                            <span class="stats-bar-label">{{ row.name }}</span>
+                            <span class="stats-bar is-warning"><span style="width:{{ row.rate }}%"></span></span>
+                            <span class="stats-bar-value">{{ row.rate }}% <small class="portal-muted">({{ row.missing }}/{{ row.required }})</small></span>
+                        </div>
+                    {% empty %}
+                        <p class="portal-muted small">Chưa có.</p>
+                    {% endfor %}
+                    <p class="small portal-muted mt-2 mb-0">% = trong các đơn nộp vào tin <em>có yêu cầu</em> kỹ năng đó, bao nhiêu đơn mà hồ sơ chưa có. Xếp theo số đơn thiếu.</p>
+                </div>
+                <div class="col-lg-6">
+                    <div class="small fw-semibold mb-2">Chứng chỉ hay thiếu</div>
+                    {% if gaps.overall.certificates %}
+                        <table class="table table-sm align-middle stats-table">
+                            <thead><tr><th>Chứng chỉ</th><th class="text-end">Đơn cần</th><th class="text-end">Chưa có</th><th class="text-end">Chưa đủ mức</th></tr></thead>
+                            <tbody>
+                                {% for row in gaps.overall.certificates %}
+                                    <tr>
+                                        <td>{{ row.label }}</td>
+                                        <td class="text-end">{{ row.required }}</td>
+                                        <td class="text-end">{{ row.missing }}</td>
+                                        <td class="text-end">{{ row.low }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        <p class="small portal-muted mb-0">Chỉ {{ gaps.overall.cert_applications }}/{{ gaps.overall.applications }} đơn nộp vào tin có ghi chứng chỉ, nên con số còn nhỏ. Yêu cầu tiếng Anh được tính là đạt nếu ứng viên có bất kỳ chứng chỉ tiếng Anh nào ở mức tương đương (quy đổi theo khung CEFR).</p>
+                    {% else %}
+                        <p class="portal-muted small">Chưa có đơn nào nộp vào tin yêu cầu chứng chỉ.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if gaps.categories|length > 1 %}
+                <div class="small fw-semibold mb-2">Theo từng ngành</div>
+                <div class="table-responsive">
+                    <table class="table align-middle stats-table mb-0">
+                        <thead>
+                            <tr><th>Ngành</th><th class="text-end">Số đơn</th><th>Mức đáp ứng TB</th><th>Kỹ năng hay thiếu nhất</th><th>Chứng chỉ hay thiếu</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for row in gaps.categories %}
+                                <tr>
+                                    <td class="fw-semibold">{{ row.name }}</td>
+                                    <td class="text-end">{{ row.applications }}</td>
+                                    <td style="min-width:140px">
+                                        <div class="d-flex align-items-center gap-2"><span class="stats-bar is-success flex-grow-1"><span style="width:{{ row.coverage }}%"></span></span><span class="small">{{ row.coverage }}%</span></div>
+                                    </td>
+                                    <td class="small">{% for item in row.skills|slice:":3" %}<span class="portal-tag me-1 mb-1" title="Thiếu ở {{ item.missing }}/{{ item.required }} đơn">{{ item.name }} · {{ item.rate }}%</span>{% empty %}<span class="portal-muted">–</span>{% endfor %}</td>
+                                    <td class="small">{% for item in row.missing_certificates|slice:":2" %}<span class="portal-tag me-1 mb-1">{{ item.label }} · {{ item.missing|add:item.low }}/{{ item.required }}</span>{% empty %}<span class="portal-muted">–</span>{% endfor %}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+        {% else %}
+            <p class="portal-muted mb-0">Chưa có đơn ứng tuyển nào trong phạm vi đang lọc.</p>
+        {% endif %}
+    </section>
+
+    {{ charts|json_script:"stats-chart-data" }}
+{% endblock %}
+
+{% block extra_js %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>window.PORTAL_JOB_LIST_URL = "{% url 'jobs:job_list' %}";</script>
+    <script src="{% static 'portal/stats.js' %}"></script>
+{% endblock %}

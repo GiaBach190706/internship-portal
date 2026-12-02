@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from .certificates import sync_job_certificates
 from .classification import JobRecord, get_classifier
 from .locations import split_provinces
 from .models import Category, Company, Job, JobGroup, Skill, sync_job_groups
@@ -303,6 +304,7 @@ class Importer:
                 if name in self.skills
             ]
             Through.objects.bulk_create(links, batch_size=1000)
+            self.stats['certificates'] = sync_job_certificates(jobs)
 
         self.stats['jobs'] = len(jobs)
         self.stats['skill_links'] = len(links)

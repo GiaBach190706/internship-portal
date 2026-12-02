@@ -364,6 +364,34 @@ class Job(models.Model):
         return 'Thỏa thuận'
 
 
+class JobCertificate(models.Model):
+    """Chứng chỉ tin tuyển dụng yêu cầu, dò từ phần Yêu cầu (xem jobs/certificates.py)."""
+
+    job = models.ForeignKey(
+        Job,
+        on_delete=models.CASCADE,
+        related_name='certificates',
+        verbose_name='tin tuyển dụng',
+    )
+    code = models.CharField('chứng chỉ', max_length=30, db_index=True)
+    level = models.FloatField('mức tối thiểu', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'chứng chỉ yêu cầu'
+        verbose_name_plural = 'chứng chỉ yêu cầu'
+        constraints = [
+            models.UniqueConstraint(fields=['job', 'code'], name='unique_certificate_per_job'),
+        ]
+
+    def __str__(self):
+        return f'{self.job_id}: {self.as_certificate()}'
+
+    def as_certificate(self):
+        from .certificates import Certificate
+
+        return Certificate(self.code, self.level)
+
+
 class SavedJob(models.Model):
     """Tin tuyển dụng sinh viên đã lưu (♡) để xem lại sau."""
 

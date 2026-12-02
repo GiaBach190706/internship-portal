@@ -16,6 +16,7 @@ from django.contrib.staticfiles import finders
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
+from jobs.certificates import find_certificates
 from jobs.classification import SKILL_KEYWORDS, contains_any
 from jobs.locations import normalize_text
 
@@ -65,7 +66,9 @@ CERTIFICATES = (
     (re.compile(r'\bMOS\b[^\n]{0,15}?(Word|Excel|PowerPoint)', re.I), 'MOS {}'),
     (re.compile(r'\b(IC3)\b'), '{}'),
 )
-ACADEMIC_YEAR_TEXT = re.compile(r'(?:sinh vi[eê]n\s+)?n[aă]m\s+(?:th[uứ]\s+)?([1-5])\b|\byear\s+([1-5])\b', re.I)
+MAJOR_LABEL = re.compile(r'(?:chuy[eê]n\s+ng[aà]nh|ng[aà]nh\s+h[oọ]c|\bng[aà]nh|major)\s*[:\-]\s*([^\n]+)', re.I)
+ENGLISH_CODES = {'ielts', 'toeic', 'toefl', 'english_cefr'}
+ACADEMIC_YEAR_TEXT =re.compile(r'(?:sinh vi[eê]n\s+)?n[aă]m\s+(?:th[uứ]\s+)?([1-5])\b|\byear\s+([1-5])\b', re.I)
 YEAR_RANGE = re.compile(r'\b(20\d\d)\s*[-–—~]\s*(20\d\d|nay|hiện tại|hien tai|present|now)', re.I)
 
 
@@ -266,7 +269,14 @@ class RuleCVParser:
         data.phone = re.sub(r'[\s.\-]', '', phone.group(0)) if phone else ''
 
         data.school = self.find_school(education, text)
-        data.field_of_study = self.find_major(education) or self.find_major(text)
+        # Dòng ghi rõ "Chuyên ngành: ..." đáng tin nhất; còn lại bỏ tên trường ra trước khi dò,
+        # để "Trường ĐH Công nghệ Thông tin" không bị hiểu là ngành Công nghệ thông tin.
+        labeled = ' '.join(MAJOR_LABEL.findall(education)) or ' '.join(MAJOR_LABEL.findall(text))
+        data.field_of_study = (
+            self.find_major(labeled)
+            or self.find_major(education, exclude=data.school)
+            or self.find_major(text, exclude=data.school)
+        )
         data.academic_year = academic_year_from(education)
 
         # Có mục Kỹ năng thì chỉ dò ở các mục liên quan (đỡ nhầm từ trong phần giới thiệu), không thì dò cả CV.
@@ -288,6 +298,12 @@ class RuleCVParser:
                                         else match.group(1).title())
                 if value not in found:
                     found.append(value)
+        # Chứng chỉ nghề nghiệp / bằng lái / "tiếng Anh B2": dùng chung bộ nhận diện với tin tuyển dụng.
+        covered = {cert.code for cert in find_certificates(' , '.join(found))}
+        found += [
+            str(cert) for cert in find_certificates(text)
+            if cert.code not in covered and not (cert.code == 'english_cefr' and covered & ENGLISH_CODES)
+        ]
         data.certificates = found
 
         experience = '\n'.join(
@@ -308,8 +324,10 @@ class RuleCVParser:
                 return name
         return ''
 
-    def find_major(self, text):
+    def find_major(self, text, exclude=''):
         key = f' {normalize_text(text)} '
+        if exclude:
+            key = key.replace(f' {normalize_text(exclude)} ', ' ')
         for name_key, name in major_lookup():
             if len(name_key) > 4 and f' {name_key} ' in key:
                 return name

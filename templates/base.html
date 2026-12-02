@@ -64,6 +64,9 @@
                             <a class="nav-link{% if url_name == 'job_list' or url_name == 'job_detail' %} active{% endif %}" href="{% url 'jobs:job_list' %}"><i class="bi bi-search me-1"></i>Việc làm</a>
                         </li>
                     {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link{% if url_name == 'market_stats' %} active{% endif %}" href="{% url 'market_stats' %}"><i class="bi bi-bar-chart-line me-1"></i>Thống kê</a>
+                    </li>
                 </ul>
 
                 <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2 py-3 py-lg-0">
@@ -114,7 +117,7 @@
                     {% else %}
                         <a class="btn btn-outline-primary" href="{% url 'accounts:register' %}">Đăng ký</a>
                         <a class="btn btn-primary" href="{% url 'accounts:login' %}">Đăng nhập</a>
-                        <a class="btn btn-soft" href="{% url 'accounts:register' %}?role=employer"><i class="bi bi-briefcase me-1"></i>Dành cho nhà tuyển dụng</a>
+                        <a class="btn btn-soft d-lg-none d-xl-inline-block" href="{% url 'accounts:register' %}?role=employer"><i class="bi bi-briefcase me-1"></i>Dành cho nhà tuyển dụng</a>
                     {% endif %}
                 </div>
             </div>

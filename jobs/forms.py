@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.templatetags.static import static
 from django.utils import timezone
 
+from .certificates import sync_job_certificates
 from .classification import match_group
 from .models import (
     CATEGORY_SKILL_GROUPS,
@@ -268,3 +269,4 @@ class JobForm(SkillInputMixin, forms.ModelForm):
     def _save_m2m(self):
         super()._save_m2m()
         self.instance.skills.add(*self.new_skill_objects())
+        sync_job_certificates([self.instance])

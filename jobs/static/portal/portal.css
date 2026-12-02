@@ -2300,3 +2300,215 @@ select.portal-input {
     border-color: #bfdbfe;
     color: var(--portal-primary-deep);
 }
+
+/* Menu: không xuống dòng giữa chữ (thêm mục Thống kê làm thanh menu chật hơn) */
+.navbar .nav-link,
+.navbar .btn {
+    white-space: nowrap;
+}
+
+/* ---------- Thống kê thị trường ---------- */
+.stats-chart {
+    position: relative;
+    min-height: 200px;
+}
+
+.stats-personal {
+    border-color: #bfdbfe;
+    background: linear-gradient(135deg, #fff 60%, var(--portal-primary-soft));
+}
+
+.stats-score strong {
+    display: block;
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--portal-primary);
+}
+
+.stats-score span {
+    font-size: .8rem;
+    color: var(--portal-muted);
+}
+
+.stats-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .35rem .7rem;
+    border-radius: 999px;
+    font-size: .82rem;
+    font-weight: 500;
+    border: 1px solid var(--portal-border);
+    background: #fff;
+}
+
+.stats-chip small {
+    color: var(--portal-muted);
+    font-weight: 400;
+}
+
+.stats-chip.is-have {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #047857;
+}
+
+.stats-chip.is-missing {
+    border-style: dashed;
+    color: #b45309;
+    border-color: #fcd34d;
+    background: #fffbeb;
+}
+
+.stats-bar-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 38%) 1fr 92px;
+    align-items: center;
+    gap: .75rem;
+    padding: .28rem 0;
+    font-size: .88rem;
+}
+
+.stats-bar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--portal-ink);
+}
+
+a.stats-bar-label:hover {
+    color: var(--portal-primary);
+}
+
+.stats-bar {
+    display: block;
+    height: 9px;
+    border-radius: 999px;
+    background: #eef2f7;
+    overflow: hidden;
+}
+
+.stats-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--portal-primary);
+}
+
+.stats-bar.is-danger > span { background: #ef4444; }
+.stats-bar.is-warning > span { background: #f59e0b; }
+.stats-bar.is-success > span { background: #10b981; }
+
+.stats-bar-value {
+    text-align: right;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.stats-salary-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 34%) 1fr 118px;
+    align-items: center;
+    gap: .75rem;
+    padding: .3rem 0;
+    font-size: .86rem;
+}
+
+.stats-salary-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stats-range {
+    position: relative;
+    height: 12px;
+    border-radius: 999px;
+    background: #eef2f7;
+}
+
+.stats-range-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: #93c5fd;
+}
+
+.stats-range-median {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--portal-primary-deep);
+}
+
+.stats-salary-value {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.stats-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: .72rem;
+    color: var(--portal-muted);
+}
+
+.stats-table th {
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--portal-muted);
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+
+.stats-table td {
+    font-size: .88rem;
+}
+
+.stats-sample-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .75rem;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: .8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.stats-kpi {
+    height: 100%;
+    padding: .9rem 1rem;
+    border-radius: var(--portal-radius-sm);
+    background: var(--portal-bg);
+}
+
+.stats-kpi strong {
+    display: block;
+    font-size: 1.5rem;
+    line-height: 1.1;
+}
+
+.stats-kpi span {
+    font-size: .8rem;
+    color: var(--portal-muted);
+}
+
+@media (max-width: 575.98px) {
+    .stats-bar-row,
+    .stats-salary-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .stats-bar-value,
+    .stats-salary-value {
+        grid-column: 1 / -1;
+        text-align: left;
+    }
+}

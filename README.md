@@ -29,6 +29,26 @@ Mở trang web tại `http://127.0.0.1:8000/`. Trang quản trị nằm ở `htt
 
 Project đọc `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `SITE_URL` và cấu hình email (xem mục Thông báo và email) từ file `.env`. Nếu chưa cấu hình, project mặc định dùng `DEBUG=True` và host local. Trước khi triển khai, cần đặt secret ngẫu nhiên riêng, `DEBUG=False` và danh sách host thực tế. Không commit file `.env`.
 
+### Chạy trên GitHub Codespaces
+
+Codespaces đã có sẵn Python và tự cài `requirements.txt`. Không cần tạo `.env`: khi chạy trong Codespaces, project tự cho phép địa chỉ `*.app.github.dev` (kể cả gửi form). Gõ lần lượt trong Terminal (bash):
+
+```bash
+git checkout phase-2                       # nhánh có đủ chức năng mới nhất (bỏ qua nếu đã ở nhánh này)
+pip install -r requirements.txt            # chắc chắn đủ thư viện
+python manage.py migrate                   # tạo cơ sở dữ liệu
+curl -L -o VietJobs.csv https://huggingface.co/datasets/dinhieufam/VietJobs/resolve/main/VietJobs.csv
+python manage.py import_vietjobs VietJobs.csv
+python manage.py extract_job_certificates  # dò chứng chỉ trong tin (trang Thống kê)
+python manage.py seed_sample_cvs           # 120 CV mẫu (dữ liệu mô phỏng) cho mục "Ứng viên thường thiếu gì?"
+python manage.py createsuperuser           # tài khoản quản trị
+python manage.py runserver 0.0.0.0:8000
+```
+
+Codespaces hiện thông báo "Open in Browser" (hoặc mở tab **Ports**, bấm biểu tượng quả địa cầu ở cổng 8000). Dừng server: `Ctrl + C`. Lần sau mở lại Codespace chỉ cần chạy dòng `runserver`; dữ liệu vẫn còn.
+
+Không có font Unicode trên máy Linux thì `seed_sample_cvs` tạo toàn bộ CV dạng DOCX; muốn có PDF, chạy trước `sudo apt-get install -y fonts-dejavu-core` rồi `python manage.py seed_sample_cvs --reset`.
+
 ## Dữ liệu việc làm (VietJobs)
 
 ### Nguồn

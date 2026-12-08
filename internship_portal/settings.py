@@ -52,6 +52,17 @@ ALLOWED_HOSTS = [
     ).split(',')
     if host.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()
+]
+
+# GitHub Codespaces: web mở qua https://<tên-codespace>-8000.app.github.dev. Tự cho phép địa chỉ đó
+# (kể cả gửi form qua HTTPS) để người chạy thử không phải cấu hình gì thêm.
+CODESPACE_NAME = os.environ.get('CODESPACE_NAME', '')
+CODESPACE_DOMAIN = os.environ.get('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN', '')
+if CODESPACE_NAME and CODESPACE_DOMAIN:
+    ALLOWED_HOSTS.append(f'.{CODESPACE_DOMAIN}')
+    CSRF_TRUSTED_ORIGINS.append(f'https://*.{CODESPACE_DOMAIN}')
 
 
 # Application definition
@@ -193,4 +204,8 @@ REQUIRE_EMAIL_VERIFICATION = os.environ.get(
 EMAIL_VERIFICATION_TIMEOUT = 24 * 60 * 60
 
 # Địa chỉ gốc của website, dùng để tạo link tuyệt đối trong email.
-SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')
+SITE_URL = os.environ.get(
+    'SITE_URL',
+    f'https://{CODESPACE_NAME}-8000.{CODESPACE_DOMAIN}' if CODESPACE_NAME and CODESPACE_DOMAIN
+    else 'http://127.0.0.1:8000',
+)

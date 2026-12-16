@@ -302,6 +302,12 @@ python manage.py close_expired_jobs
 
 Lệnh ẩn các tin đang hiển thị đã quá hạn, chạy lặp lại an toàn. Khi triển khai, có thể đặt cron chạy hằng ngày, ví dụ: `10 0 * * * /path/to/venv/bin/python /path/to/project/manage.py close_expired_jobs`.
 
+```powershell
+python manage.py remind_saved_jobs
+```
+
+Lệnh nhắc sinh viên về việc đã lưu còn tối đa 3 ngày là hết hạn và chưa nộp đơn: tạo thông báo trong web, kèm email nếu tài khoản bật nhận email. Mỗi tin chỉ nhắc một lần cho mỗi hạn nộp nên chạy lặp lại an toàn. `--days 5` đổi số ngày, `--dry-run` chỉ đếm, không gửi. Nên đặt lịch chạy mỗi sáng (cron hoặc Task Scheduler trên Windows).
+
 ## Kiểm thử
 
 ```powershell

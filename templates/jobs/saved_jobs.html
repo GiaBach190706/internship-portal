@@ -19,6 +19,7 @@
                         <a href="{% url 'company_detail' job.company_id %}" class="portal-logo d-none d-sm-grid" aria-hidden="true" tabindex="-1">{% include "jobs/logo_inner.html" with company=job.company %}</a>
                         <div class="flex-grow-1" style="min-width:0">
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                {% if job.is_active and job.deadline >= today %}<span data-job-badges data-deadline="{{ job.deadline|date:'Y-m-d' }}" hidden></span>{% endif %}
                                 {% if not job.is_active %}
                                     <span class="portal-status portal-status-hidden">Đã ngừng tuyển</span>
                                 {% elif job.deadline < today %}

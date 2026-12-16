@@ -15,6 +15,10 @@ def main():
             "available on your PYTHONPATH environment variable? Did you "
             "forget to activate a virtual environment?"
         ) from exc
+    # Chạy theo lịch trên Windows, đầu ra không phải UTF-8: thiếu dòng này lệnh in tiếng Việt sẽ lỗi.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure') and not stream.isatty():
+            stream.reconfigure(encoding='utf-8')
     execute_from_command_line(sys.argv)
 
 

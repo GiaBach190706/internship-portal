@@ -409,6 +409,8 @@ class SavedJob(models.Model):
         verbose_name='tin tuyển dụng',
     )
     created_at = models.DateTimeField('ngày lưu', auto_now_add=True)
+    # Lưu hạn nộp đã nhắc thay vì cờ đúng/sai: tin được gia hạn thì sẽ nhắc lại theo hạn mới.
+    reminded_deadline = models.DateField('đã nhắc cho hạn nộp', null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ['-created_at', '-pk']

@@ -7,6 +7,7 @@ class Notification(models.Model):
         APPLICATION_SUBMITTED = 'application_submitted', 'Có đơn ứng tuyển mới'
         APPLICATION_WITHDRAWN = 'application_withdrawn', 'Ứng viên rút đơn'
         STATUS_CHANGED = 'status_changed', 'Đơn ứng tuyển đổi trạng thái'
+        SAVED_JOB_DEADLINE = 'saved_job_deadline', 'Việc đã lưu sắp hết hạn'
 
     class Tone(models.TextChoices):
         INFO = 'info', 'Thông tin'
@@ -17,6 +18,7 @@ class Notification(models.Model):
     ICONS = {
         Kind.APPLICATION_SUBMITTED: 'bi-person-plus',
         Kind.APPLICATION_WITHDRAWN: 'bi-person-dash',
+        Kind.SAVED_JOB_DEADLINE: 'bi-alarm',
     }
     STATUS_ICONS = {
         Tone.SUCCESS: 'bi-check-circle',

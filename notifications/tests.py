@@ -1,16 +1,18 @@
 from datetime import timedelta
+from io import StringIO
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.base import ContentFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import StudentProfile
 from applications.models import Application
-from jobs.models import Company, Job
+from jobs.models import Company, Job, SavedJob
 
 from . import services
 from .models import Notification
@@ -203,3 +205,83 @@ class NotificationFlowTests(TestCase):
         notification = Notification.objects.get(recipient=self.employer)
         self.assertFalse(services.send_notification_email(notification.pk))
         self.assertEqual(len(mail.outbox), 1)
+
+
+@override_settings(SITE_URL='http://portal.test')
+class SavedJobReminderTests(TestCase):
+    def setUp(self):
+        employer = User.objects.create_user(
+            username='employer', email='hr@example.com', password=PASSWORD, role=User.Role.EMPLOYER,
+        )
+        company = Company.objects.create(employer=employer, name='Example Company')
+        self.today = timezone.localdate()
+        self.job = Job.objects.create(
+            company=company, title='Django Intern', description='Build', requirements='Python',
+            location='Ha Noi', deadline=self.today + timedelta(days=3),
+        )
+        self.student = User.objects.create_user(
+            username='student', email='student@example.com', password=PASSWORD, role=User.Role.STUDENT,
+        )
+        self.saved = SavedJob.objects.create(student=self.student, job=self.job)
+
+    def remind(self, **options):
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('remind_saved_jobs', stdout=StringIO(), **options)
+        return Notification.objects.filter(
+            recipient=self.student, kind=Notification.Kind.SAVED_JOB_DEADLINE,
+        )
+
+    def set_deadline(self, days):
+        self.job.deadline = self.today + timedelta(days=days)
+        self.job.save()
+
+    def test_reminds_in_web_and_by_email_with_link_to_job(self):
+        notification = self.remind().get()
+
+        link = reverse('jobs:job_detail', args=[self.job.pk])
+        self.assertEqual(notification.link, link)
+        self.assertIn('còn 3 ngày', notification.message)
+        self.assertEqual(mail.outbox[0].to, ['student@example.com'])
+        self.assertIn(f'http://portal.test{link}', mail.outbox[0].body)
+
+    def test_running_again_does_not_remind_twice(self):
+        self.remind()
+        self.assertEqual(self.remind().count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_extended_deadline_is_reminded_again(self):
+        self.remind()
+        self.set_deadline(2)
+        self.assertEqual(self.remind().count(), 2)
+
+    def test_only_deadlines_inside_the_window(self):
+        for days, expected in ((4, 0), (-1, 0), (0, 1)):
+            with self.subTest(days=days):
+                self.set_deadline(days)
+                self.assertEqual(self.remind().count(), expected)
+        self.assertIn('hết hạn hôm nay', self.remind().get().message)
+
+    def test_skips_applied_and_hidden_jobs(self):
+        application = Application.objects.create(student=self.student, job=self.job)
+        self.assertFalse(self.remind().exists())
+
+        application.delete()
+        self.job.is_active = False
+        self.job.save()
+        self.assertFalse(self.remind().exists())
+
+    def test_email_opt_out_keeps_web_reminder(self):
+        self.student.email_notifications = False
+        self.student.save()
+        self.assertEqual(self.remind().count(), 1)
+        self.assertEqual(mail.outbox, [])
+
+    def test_dry_run_changes_nothing(self):
+        self.assertFalse(self.remind(dry_run=True).exists())
+        self.saved.refresh_from_db()
+        self.assertIsNone(self.saved.reminded_deadline)
+
+    def test_saved_page_marks_deadline_for_badge(self):
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('jobs:saved_jobs'))
+        self.assertContains(response, f'data-deadline="{self.job.deadline:%Y-%m-%d}"')

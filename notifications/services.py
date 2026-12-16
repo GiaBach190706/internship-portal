@@ -1,4 +1,4 @@
-"""Tạo thông báo trong web và gửi email kèm theo cho các sự kiện của đơn ứng tuyển."""
+"""Tạo thông báo trong web và gửi email kèm theo cho đơn ứng tuyển và việc đã lưu."""
 import logging
 
 from django.conf import settings
@@ -157,6 +157,24 @@ def application_status_changed(application):
         link=_student_link(application),
         application=application,
         tone=tone,
+    )
+
+
+def saved_job_deadline(saved, today):
+    """Nhắc sinh viên về một việc đã lưu sắp hết hạn nộp."""
+    job = saved.job
+    days_left = (job.deadline - today).days
+    left = f'còn {days_left} ngày' if days_left > 0 else 'hết hạn hôm nay'
+    return notify(
+        recipient=saved.student,
+        kind=Notification.Kind.SAVED_JOB_DEADLINE,
+        title=f'Việc đã lưu sắp hết hạn: {job.title}',
+        message=(
+            f'Tin “{job.title}” của {job.company.name} {left} '
+            f'(hạn nộp {job.deadline:%d/%m/%Y}). Bạn chưa nộp đơn cho vị trí này.'
+        ),
+        link=reverse('jobs:job_detail', args=[job.pk]),
+        tone=Notification.Tone.WARNING,
     )
 
 

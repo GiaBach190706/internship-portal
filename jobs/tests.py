@@ -1585,6 +1585,16 @@ class ImportVietJobsCommandTests(TestCase):
         )
         return output.getvalue()
 
+    def test_default_deadline_range_stays_open_when_importing_later(self):
+        from datetime import date
+
+        from jobs.vietjobs import default_deadline_range
+
+        self.assertEqual(default_deadline_range(date(2026, 11, 1)), (date(2026, 11, 5), date(2026, 12, 31)))
+        start, end = default_deadline_range(date(2027, 3, 10))
+        self.assertEqual(start, date(2027, 3, 11))
+        self.assertEqual(end - start, timedelta(weeks=8))
+
     def test_imports_only_student_suitable_jobs_with_normalized_fields(self):
         path = self.write_csv([
             vietjobs_row(),

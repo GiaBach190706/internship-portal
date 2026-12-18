@@ -29,12 +29,29 @@ Mở trang web tại `http://127.0.0.1:8000/`. Trang quản trị nằm ở `htt
 
 Project đọc `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `SITE_URL` và cấu hình email (xem mục Thông báo và email) từ file `.env`. Nếu chưa cấu hình, project mặc định dùng `DEBUG=True` và host local. Trước khi triển khai, cần đặt secret ngẫu nhiên riêng, `DEBUG=False` và danh sách host thực tế. Không commit file `.env`.
 
+### Chạy nhanh với dữ liệu thật
+
+Các bước ở trên cho một website chạy được nhưng **chưa có tin tuyển dụng nào**: cơ sở dữ liệu (`db.sqlite3`) và file tải lên (`media/`) không nằm trong Git. Muốn có dữ liệu như khi demo (khoảng 15.000 tin thật, công ty mô phỏng, 120 CV mẫu), chạy thêm các lệnh sau sau `migrate` (cần mạng, mất vài phút):
+
+```powershell
+curl.exe -L -o VietJobs.csv https://huggingface.co/datasets/dinhieufam/VietJobs/resolve/main/VietJobs.csv
+python manage.py import_vietjobs VietJobs.csv          # khoảng 15.000 tin phù hợp sinh viên
+python manage.py extract_job_certificates              # dò chứng chỉ yêu cầu (trang Thống kê)
+python manage.py seed_sample_cvs                       # 120 sinh viên + CV mẫu + đơn ứng tuyển (dữ liệu mô phỏng)
+python manage.py createsuperuser                       # tài khoản quản trị
+python manage.py runserver
+```
+
+- Hạn nộp của tin được sinh ngẫu nhiên, luôn còn ít nhất 8 tuần tính từ ngày nhập.
+- Sinh viên mẫu có tên đăng nhập `sample_sv_001` … `sample_sv_120`, chưa có mật khẩu. Muốn đăng nhập thử bằng một sinh viên mẫu: `python manage.py changepassword sample_sv_008`.
+- Email không gửi ra ngoài: thư được lưu thành file trong thư mục `sent_emails/` (xem mục Thông báo và email để gửi qua Gmail).
+- Chạy lại `import_vietjobs ... --replace` khi muốn làm mới toàn bộ tin và hạn nộp.
+
 ### Chạy trên GitHub Codespaces
 
 Codespaces đã có sẵn Python và tự cài `requirements.txt`. Không cần tạo `.env`: khi chạy trong Codespaces, project tự cho phép địa chỉ `*.app.github.dev` (kể cả gửi form). Gõ lần lượt trong Terminal (bash):
 
 ```bash
-git checkout phase-2                       # nhánh có đủ chức năng mới nhất (bỏ qua nếu đã ở nhánh này)
 pip install -r requirements.txt            # chắc chắn đủ thư viện
 python manage.py migrate                   # tạo cơ sở dữ liệu
 curl -L -o VietJobs.csv https://huggingface.co/datasets/dinhieufam/VietJobs/resolve/main/VietJobs.csv
@@ -86,7 +103,7 @@ Mất khoảng 15 giây. Lệnh làm những việc sau:
   - Bộ dữ liệu không có thông tin công ty, nên tin được gom theo lĩnh vực và tỉnh. Mỗi công ty có tối đa 25 tin, tên công ty là tên giả lập.
   - Mỗi công ty có một tài khoản `vj_company_xxxx` không đăng nhập được.
   - Trang tin và trang công ty đều ghi rõ là dữ liệu mô phỏng.
-- **Sinh hạn nộp ngẫu nhiên:** bộ dữ liệu không có hạn nộp, nên hạn nộp được chọn ngẫu nhiên trong khoảng cho trước (mặc định 05/11 – 31/12/2026, không sớm hơn ngày mai). Ngày đăng được chọn ngẫu nhiên trong 30 ngày gần nhất.
+- **Sinh hạn nộp ngẫu nhiên:** bộ dữ liệu không có hạn nộp, nên hạn nộp được chọn ngẫu nhiên trong khoảng cho trước (mặc định 05/11 – 31/12/2026, không sớm hơn ngày mai; nhập muộn hơn thì kéo dài ít nhất 8 tuần tính từ ngày mai). Ngày đăng được chọn ngẫu nhiên trong 30 ngày gần nhất.
 - **Lưu dữ liệu gốc** của từng tin (`source`, `source_id`, `raw_data`), để sau này phân loại lại mà không phải nhập lại.
 
 ### Dữ liệu mẫu và lệnh dọn dẹp

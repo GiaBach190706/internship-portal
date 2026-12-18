@@ -316,9 +316,16 @@ def parse_date(text):
     return datetime.strptime(text, '%Y-%m-%d').date()
 
 
+MIN_DEADLINE_SPAN = timedelta(weeks=8)
+
+
 def default_deadline_range(today=None):
-    """Khoảng hạn nộp mặc định: 05/11 - 31/12/2026, không sớm hơn ngày mai."""
+    """Khoảng hạn nộp mặc định: 05/11 - 31/12/2026, không sớm hơn ngày mai.
+
+    Nhập sau thời điểm đó thì khoảng hạn nộp kéo dài ít nhất 8 tuần tính từ ngày mai,
+    để tin không hết hạn cùng lúc ngay sau khi nhập.
+    """
     today = today or timezone.localdate()
     start = max(parse_date('2026-11-05'), today + timedelta(days=1))
-    end = max(parse_date('2026-12-31'), start)
+    end = max(parse_date('2026-12-31'), start + MIN_DEADLINE_SPAN)
     return start, end
